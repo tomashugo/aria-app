@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import {
   FlatList,
   RefreshControl,
-  ScrollView,
   Text,
   TouchableOpacity,
   View,
@@ -82,10 +81,14 @@ interface Notification {
 export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [notificationsList, setNotificationsList] = useState<Notification[]>(notifications);
+  const [notificationsList, setNotificationsList] =
+    useState<Notification[]>(notifications);
   const [refreshing, setRefreshing] = useState(false);
 
-  const getNotificationIcon = (type: NotificationType, priority: PriorityType) => {
+  const getNotificationIcon = (
+    type: NotificationType,
+    priority: PriorityType
+  ) => {
     switch (type) {
       case "assignment":
         return "document-text";
@@ -100,7 +103,10 @@ export default function NotificationsScreen() {
     }
   };
 
-  const getNotificationColor = (type: NotificationType, priority: PriorityType) => {
+  const getNotificationColor = (
+    type: NotificationType,
+    priority: PriorityType
+  ) => {
     if (priority === "high") return "#DC2626"; // red-600
     if (priority === "medium") return "#D97706"; // amber-600
     return "#059669"; // green-600
@@ -135,10 +141,14 @@ export default function NotificationsScreen() {
   const formatTimestamp = (timestamp: string) => {
     const date = new Date(timestamp);
     const now = new Date();
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-    
+    const diffInHours = Math.floor(
+      (now.getTime() - date.getTime()) / (1000 * 60 * 60)
+    );
+
     if (diffInHours < 1) {
-      const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+      const diffInMinutes = Math.floor(
+        (now.getTime() - date.getTime()) / (1000 * 60)
+      );
       return `${diffInMinutes}m atrás`;
     } else if (diffInHours < 24) {
       return `${diffInHours}h atrás`;
@@ -149,8 +159,8 @@ export default function NotificationsScreen() {
   };
 
   const markAsRead = (notificationId: string) => {
-    setNotificationsList(prev =>
-      prev.map(notification =>
+    setNotificationsList((prev) =>
+      prev.map((notification) =>
         notification.id === notificationId
           ? { ...notification, read: true }
           : notification
@@ -159,14 +169,14 @@ export default function NotificationsScreen() {
   };
 
   const markAllAsRead = () => {
-    setNotificationsList(prev =>
-      prev.map(notification => ({ ...notification, read: true }))
+    setNotificationsList((prev) =>
+      prev.map((notification) => ({ ...notification, read: true }))
     );
   };
 
   const handleNotificationPress = (notification: Notification) => {
     markAsRead(notification.id);
-    
+
     if (notification.noteId) {
       router.push(`/note-detail/${notification.noteId}`);
     }
@@ -180,7 +190,7 @@ export default function NotificationsScreen() {
     }, 1000);
   };
 
-  const unreadCount = notificationsList.filter(n => !n.read).length;
+  const unreadCount = notificationsList.filter((n) => !n.read).length;
 
   const renderNotification = ({ item }: { item: Notification }) => (
     <TouchableOpacity
@@ -201,7 +211,7 @@ export default function NotificationsScreen() {
             color={getNotificationColor(item.type, item.priority)}
           />
         </View>
-        
+
         <View className="flex-1">
           <View className="flex-row items-center justify-between mb-1">
             <Text
@@ -215,7 +225,7 @@ export default function NotificationsScreen() {
               <View className="w-2 h-2 bg-blue-500 rounded-full" />
             )}
           </View>
-          
+
           <Text
             className={`text-sm mb-2 ${
               item.read ? "text-gray-600" : "text-blue-700"
@@ -223,7 +233,7 @@ export default function NotificationsScreen() {
           >
             {item.message}
           </Text>
-          
+
           <View className="flex-row items-center justify-between">
             <Text className="text-xs text-gray-500">
               {formatTimestamp(item.timestamp)}
@@ -317,3 +327,4 @@ export default function NotificationsScreen() {
     </View>
   );
 }
+

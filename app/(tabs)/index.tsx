@@ -170,7 +170,7 @@ export default function HomeScreen() {
             <Text className="text-gray-600">Bem-vindo de volta!</Text>
           </View>
           <View className="flex-row items-center space-x-2 -mr-2">
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => router.push("/notifications")}
               className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center relative"
             >
