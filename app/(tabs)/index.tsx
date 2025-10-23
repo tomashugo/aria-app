@@ -15,7 +15,7 @@ const serviceNotes = [
     installation: "420466369",
     clientName: "CITTA TELECOM LTDA",
     time: "09:00",
-    status: "Aberto",
+    status: "Concluído",
     priority: 60,
     estimatedTime: 40,
     estimatedCost: null,
@@ -220,7 +220,11 @@ export default function HomeScreen() {
           {serviceNotes.map((task) => (
             <TouchableOpacity
               key={task.id}
-              className="bg-white rounded-2xl p-5 shadow-sm mb-4"
+              className={`rounded-2xl p-5 shadow-sm mb-4 ${
+                task.status === "Concluído"
+                  ? "bg-green-50 border border-green-200"
+                  : "bg-white"
+              }`}
               onPress={() => router.push(`/note-detail/${task.id}`)}
             >
               <View className="flex-row items-start">
@@ -245,23 +249,37 @@ export default function HomeScreen() {
                 </View>
                 <View className="flex-1">
                   <View className="flex-row items-start justify-between mb-2">
-                    <Text className="text-base font-semibold text-gray-900 flex-1">
+                    <Text className={`text-base font-semibold flex-1 ${
+                      task.status === "Concluído" ? "text-green-800" : "text-gray-900"
+                    }`}>
                       {task.title}
                     </Text>
-                    <Text className="text-xs text-gray-500 ml-2">
+                    <Text className={`text-xs ml-2 ${
+                      task.status === "Concluído" ? "text-green-600" : "text-gray-500"
+                    }`}>
                       #{task.number}
                     </Text>
                   </View>
-                  <Text className="text-sm text-gray-600 mb-2 leading-5">
+                  <Text className={`text-sm mb-2 leading-5 ${
+                    task.status === "Concluído" ? "text-green-700" : "text-gray-600"
+                  }`}>
                     {task.description}
                   </Text>
-                  <Text className="text-xs text-gray-500 mb-3">
+                  <Text className={`text-xs mb-3 ${
+                    task.status === "Concluído" ? "text-green-600" : "text-gray-500"
+                  }`}>
                     Cliente: {task.clientName}
                   </Text>
                   <View className="flex-row items-center mb-3">
-                    <Ionicons name="location" size={14} color="#6B7280" />
+                    <Ionicons 
+                      name="location" 
+                      size={14} 
+                      color={task.status === "Concluído" ? "#059669" : "#6B7280"} 
+                    />
                     <Text
-                      className="text-xs text-gray-500 ml-2 flex-1"
+                      className={`text-xs ml-2 flex-1 ${
+                        task.status === "Concluído" ? "text-green-600" : "text-gray-500"
+                      }`}
                       numberOfLines={1}
                     >
                       {task.address}

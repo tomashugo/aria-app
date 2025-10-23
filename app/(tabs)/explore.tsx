@@ -16,7 +16,7 @@ const serviceNotes = [
     installation: "420466369",
     clientName: "CITTA TELECOM LTDA",
     time: "09:00",
-    status: "Aberto",
+    status: "Concluído",
     priority: 60,
     estimatedTime: 40,
     estimatedCost: null,
@@ -203,7 +203,11 @@ export default function MapScreen() {
           {serviceNotes.map((task) => (
             <TouchableOpacity
               key={task.id}
-              className="bg-gray-50 rounded-xl p-4 mb-3 border border-gray-200"
+              className={`rounded-xl p-4 mb-3 border ${
+                task.status === "Concluído"
+                  ? "bg-green-50 border-green-200"
+                  : "bg-gray-50 border-gray-200"
+              }`}
               onPress={() => router.push(`/note-detail/${task.id}`)}
             >
               <View className="flex-row items-start">

@@ -23,7 +23,7 @@ const serviceNotes = [
     installation: "420466369",
     clientName: "CITTA TELECOM LTDA",
     time: "09:00",
-    status: "not_started",
+    status: "completed",
     priority: 60,
     estimatedTime: 40,
     estimatedCost: null,
