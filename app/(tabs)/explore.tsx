@@ -147,6 +147,32 @@ export default function MapScreen() {
     }
   };
 
+  const canAccessNote = (noteId: string) => {
+    const noteIndex = serviceNotes.findIndex(note => note.id === noteId);
+    
+    // Se a nota não existe, não pode acessar
+    if (noteIndex === -1) return false;
+    
+    // Se é a primeira nota, sempre pode acessar
+    if (noteIndex === 0) return true;
+    
+    // Verifica se a nota anterior foi concluída
+    const previousNote = serviceNotes[noteIndex - 1];
+    return previousNote.status === "Concluído";
+  };
+
+  const handleNotePress = (noteId: string) => {
+    if (canAccessNote(noteId)) {
+      router.push(`/note-detail/${noteId}`);
+    } else {
+      Alert.alert(
+        "Ordem de Execução",
+        "As notas devem ser executadas na ordem",
+        [{ text: "OK" }]
+      );
+    }
+  };
+
   return (
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -206,9 +232,11 @@ export default function MapScreen() {
               className={`rounded-xl p-4 mb-3 border ${
                 task.status === "Concluído"
                   ? "bg-green-50 border-green-200"
+                  : !canAccessNote(task.id)
+                  ? "bg-gray-100 border-gray-300 opacity-60"
                   : "bg-gray-50 border-gray-200"
               }`}
-              onPress={() => router.push(`/note-detail/${task.id}`)}
+              onPress={() => handleNotePress(task.id)}
             >
               <View className="flex-row items-start">
                 <View

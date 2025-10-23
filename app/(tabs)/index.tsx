@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Dados das notas de serviço baseados na API
@@ -125,6 +125,32 @@ export default function HomeScreen() {
     }
   };
 
+  const canAccessNote = (noteId: string) => {
+    const noteIndex = serviceNotes.findIndex(note => note.id === noteId);
+    
+    // Se a nota não existe, não pode acessar
+    if (noteIndex === -1) return false;
+    
+    // Se é a primeira nota, sempre pode acessar
+    if (noteIndex === 0) return true;
+    
+    // Verifica se a nota anterior foi concluída
+    const previousNote = serviceNotes[noteIndex - 1];
+    return previousNote.status === "Concluído";
+  };
+
+  const handleNotePress = (noteId: string) => {
+    if (canAccessNote(noteId)) {
+      router.push(`/note-detail/${noteId}`);
+    } else {
+      Alert.alert(
+        "Ordem de Execução",
+        "As notas devem ser executadas na ordem",
+        [{ text: "OK" }]
+      );
+    }
+  };
+
   return (
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -223,9 +249,11 @@ export default function HomeScreen() {
               className={`rounded-2xl p-5 shadow-sm mb-4 ${
                 task.status === "Concluído"
                   ? "bg-green-50 border border-green-200"
+                  : !canAccessNote(task.id)
+                  ? "bg-gray-100 border border-gray-300 opacity-60"
                   : "bg-white"
               }`}
-              onPress={() => router.push(`/note-detail/${task.id}`)}
+              onPress={() => handleNotePress(task.id)}
             >
               <View className="flex-row items-start">
                 <View
@@ -243,42 +271,65 @@ export default function HomeScreen() {
                   {task.status === "Em Andamento" && (
                     <Ionicons name="play" size={14} color="white" />
                   )}
-                  {task.status === "Aberto" && (
+                  {task.status === "Aberto" && canAccessNote(task.id) && (
                     <Ionicons name="time" size={14} color="#9CA3AF" />
+                  )}
+                  {task.status === "Aberto" && !canAccessNote(task.id) && (
+                    <Ionicons name="lock-closed" size={14} color="#9CA3AF" />
                   )}
                 </View>
                 <View className="flex-1">
                   <View className="flex-row items-start justify-between mb-2">
-                    <Text className={`text-base font-semibold flex-1 ${
-                      task.status === "Concluído" ? "text-green-800" : "text-gray-900"
-                    }`}>
+                    <Text
+                      className={`text-base font-semibold flex-1 ${
+                        task.status === "Concluído"
+                          ? "text-green-800"
+                          : "text-gray-900"
+                      }`}
+                    >
                       {task.title}
                     </Text>
-                    <Text className={`text-xs ml-2 ${
-                      task.status === "Concluído" ? "text-green-600" : "text-gray-500"
-                    }`}>
+                    <Text
+                      className={`text-xs ml-2 ${
+                        task.status === "Concluído"
+                          ? "text-green-600"
+                          : "text-gray-500"
+                      }`}
+                    >
                       #{task.number}
                     </Text>
                   </View>
-                  <Text className={`text-sm mb-2 leading-5 ${
-                    task.status === "Concluído" ? "text-green-700" : "text-gray-600"
-                  }`}>
+                  <Text
+                    className={`text-sm mb-2 leading-5 ${
+                      task.status === "Concluído"
+                        ? "text-green-700"
+                        : "text-gray-600"
+                    }`}
+                  >
                     {task.description}
                   </Text>
-                  <Text className={`text-xs mb-3 ${
-                    task.status === "Concluído" ? "text-green-600" : "text-gray-500"
-                  }`}>
+                  <Text
+                    className={`text-xs mb-3 ${
+                      task.status === "Concluído"
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }`}
+                  >
                     Cliente: {task.clientName}
                   </Text>
                   <View className="flex-row items-center mb-3">
-                    <Ionicons 
-                      name="location" 
-                      size={14} 
-                      color={task.status === "Concluído" ? "#059669" : "#6B7280"} 
+                    <Ionicons
+                      name="location"
+                      size={14}
+                      color={
+                        task.status === "Concluído" ? "#059669" : "#6B7280"
+                      }
                     />
                     <Text
                       className={`text-xs ml-2 flex-1 ${
-                        task.status === "Concluído" ? "text-green-600" : "text-gray-500"
+                        task.status === "Concluído"
+                          ? "text-green-600"
+                          : "text-gray-500"
                       }`}
                       numberOfLines={1}
                     >
