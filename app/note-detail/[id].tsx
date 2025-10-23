@@ -310,27 +310,10 @@ export default function NoteDetailScreen() {
                   {note.address}
                 </Text>
               </View>
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center">
-                  <Ionicons name="time" size={16} color="#6B7280" />
-                  <Text className="text-sm text-gray-500 ml-2">{note.time}</Text>
-                </View>
-                {note.estimatedCost && (
-                  <Text className="text-sm text-green-600 font-medium">
-                    R$ {note.estimatedCost}
-                  </Text>
-                )}
+              <View className="flex-row items-center">
+                <Ionicons name="time" size={16} color="#6B7280" />
+                <Text className="text-sm text-gray-500 ml-2">{note.time}</Text>
               </View>
-            </View>
-            <View className="items-end">
-              <View
-                className={`w-3 h-3 rounded-full mb-2 ${getPriorityColor(
-                  note.priority
-                )}`}
-              />
-              <Text className="text-xs text-gray-500">
-                Prioridade {note.priority >= 60 ? "Alta" : note.priority >= 30 ? "Média" : "Baixa"}
-              </Text>
             </View>
           </View>
 

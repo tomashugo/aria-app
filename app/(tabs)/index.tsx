@@ -275,28 +275,6 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center">
-                      <View
-                        className={`w-2 h-2 rounded-full mr-2 ${getPriorityColor(
-                          task.priority
-                        )}`}
-                      />
-                      <Text className="text-xs text-gray-500">
-                        Prioridade{" "}
-                        {task.priority >= 60
-                          ? "Alta"
-                          : task.priority >= 30
-                          ? "Média"
-                          : "Baixa"}
-                      </Text>
-                    </View>
-                    {task.estimatedCost && (
-                      <Text className="text-xs text-green-600 font-medium">
-                        R$ {task.estimatedCost}
-                      </Text>
-                    )}
-                  </View>
                 </View>
               </View>
             </TouchableOpacity>

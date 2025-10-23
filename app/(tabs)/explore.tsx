@@ -239,7 +239,7 @@ export default function MapScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View className="flex-row items-center justify-between mt-2">
+                  <View className="flex-row items-center mt-2">
                     <View
                       className={`px-2 py-1 rounded-full ${
                         task.status === "Concluído"
@@ -261,11 +261,6 @@ export default function MapScreen() {
                         {task.status}
                       </Text>
                     </View>
-                    {task.estimatedCost && (
-                      <Text className="text-xs text-green-600 font-medium">
-                        R$ {task.estimatedCost}
-                      </Text>
-                    )}
                   </View>
                 </View>
               </View>
