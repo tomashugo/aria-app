@@ -1,9 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
-  Image,
   ScrollView,
   Text,
   TextInput,
@@ -69,9 +69,13 @@ export default function NoteDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  
-  const [note, setNote] = useState(serviceNotes.find(n => n.id === parseInt(id as string)));
-  const [status, setStatus] = useState<NoteStatus>(note?.status as NoteStatus || "not_started");
+
+  const [note, setNote] = useState(
+    serviceNotes.find((n) => n.id === parseInt(id as string))
+  );
+  const [status, setStatus] = useState<NoteStatus>(
+    (note?.status as NoteStatus) || "not_started"
+  );
   const [startTime, setStartTime] = useState<Date | null>(null);
   const [elapsedTime, setElapsedTime] = useState<string>("00:00:00");
   const [formData, setFormData] = useState<NoteFormData>({
@@ -85,7 +89,7 @@ export default function NoteDetailScreen() {
   // Timer effect
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    
+
     if (status === "in_progress" && startTime) {
       interval = setInterval(() => {
         const now = new Date();
@@ -93,9 +97,11 @@ export default function NoteDetailScreen() {
         const hours = Math.floor(elapsed / (1000 * 60 * 60));
         const minutes = Math.floor((elapsed % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((elapsed % (1000 * 60)) / 1000);
-        
+
         setElapsedTime(
-          `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
+          `${hours.toString().padStart(2, "0")}:${minutes
+            .toString()
+            .padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
         );
       }, 1000);
     }
@@ -107,23 +113,38 @@ export default function NoteDetailScreen() {
 
   // Cache form data
   useEffect(() => {
-    const cacheKey = `note_${id}_form_data`;
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      setFormData(JSON.parse(cached));
-    }
+    const loadCachedData = async () => {
+      try {
+        const cacheKey = `note_${id}_form_data`;
+        const cached = await AsyncStorage.getItem(cacheKey);
+        if (cached) {
+          setFormData(JSON.parse(cached));
+        }
+      } catch (error) {
+        console.error("Erro ao carregar dados do cache:", error);
+      }
+    };
+    
+    loadCachedData();
   }, [id]);
 
   // Save form data to cache
-  const saveToCache = (data: NoteFormData) => {
-    const cacheKey = `note_${id}_form_data`;
-    localStorage.setItem(cacheKey, JSON.stringify(data));
+  const saveToCache = async (data: NoteFormData) => {
+    try {
+      const cacheKey = `note_${id}_form_data`;
+      await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
+    } catch (error) {
+      console.error("Erro ao salvar dados no cache:", error);
+    }
   };
 
-  const updateFormData = (field: keyof NoteFormData, value: string | string[]) => {
+  const updateFormData = async (
+    field: keyof NoteFormData,
+    value: string | string[]
+  ) => {
     const newData = { ...formData, [field]: value };
     setFormData(newData);
-    saveToCache(newData);
+    await saveToCache(newData);
   };
 
   const getStatusColor = (status: NoteStatus) => {
@@ -183,7 +204,10 @@ export default function NoteDetailScreen() {
 
     if (newStatus === "completed") {
       if (!formData.whatWasDone.trim()) {
-        Alert.alert("Erro", "É necessário preencher o campo 'O que foi realizado'");
+        Alert.alert(
+          "Erro",
+          "É necessário preencher o campo 'O que foi realizado'"
+        );
         return;
       }
     }
@@ -215,7 +239,9 @@ export default function NoteDetailScreen() {
         >
           <Ionicons name="arrow-back" size={20} color="#374151" />
         </TouchableOpacity>
-        <Text className="text-lg font-semibold text-gray-900">Detalhes da Nota</Text>
+        <Text className="text-lg font-semibold text-gray-900">
+          Detalhes da Nota
+        </Text>
         <TouchableOpacity
           onPress={handleSave}
           className="w-10 h-10 bg-blue-500 rounded-full items-center justify-center"
@@ -235,7 +261,9 @@ export default function NoteDetailScreen() {
               <Text className="text-gray-600 mb-3">{note.description}</Text>
               <View className="flex-row items-center mb-2">
                 <Ionicons name="location" size={16} color="#6B7280" />
-                <Text className="text-sm text-gray-500 ml-2">{note.address}</Text>
+                <Text className="text-sm text-gray-500 ml-2">
+                  {note.address}
+                </Text>
               </View>
               <View className="flex-row items-center">
                 <Ionicons name="time" size={16} color="#6B7280" />
@@ -243,24 +271,38 @@ export default function NoteDetailScreen() {
               </View>
             </View>
             <View className="items-end">
-              <View className={`w-3 h-3 rounded-full mb-2 ${getPriorityColor(note.priority)}`} />
-              <Text className="text-xs text-gray-500 capitalize">{note.priority}</Text>
+              <View
+                className={`w-3 h-3 rounded-full mb-2 ${getPriorityColor(
+                  note.priority
+                )}`}
+              />
+              <Text className="text-xs text-gray-500 capitalize">
+                {note.priority}
+              </Text>
             </View>
           </View>
 
           {/* Status Section */}
           <View className="border-t border-gray-200 pt-4">
-            <Text className="text-lg font-semibold text-gray-900 mb-4">Status da Nota</Text>
-            
+            <Text className="text-lg font-semibold text-gray-900 mb-4">
+              Status da Nota
+            </Text>
+
             <View className="flex-row items-center justify-between mb-4">
               <View className="flex-row items-center">
-                <View className={`w-4 h-4 rounded-full mr-3 ${getStatusColor(status)}`} />
+                <View
+                  className={`w-4 h-4 rounded-full mr-3 ${getStatusColor(
+                    status
+                  )}`}
+                />
                 <Text className="text-base font-medium text-gray-900">
                   {getStatusText(status)}
                 </Text>
               </View>
               {status === "in_progress" && (
-                <Text className="text-sm font-mono text-gray-600">{elapsedTime}</Text>
+                <Text className="text-sm font-mono text-gray-600">
+                  {elapsedTime}
+                </Text>
               )}
             </View>
 
@@ -275,25 +317,31 @@ export default function NoteDetailScreen() {
                     : "bg-gray-300"
                 }`}
               >
-                <Text className={`text-center font-medium ${
-                  canChangeStatus("in_progress") ? "text-white" : "text-gray-500"
-                }`}>
+                <Text
+                  className={`text-center font-medium ${
+                    canChangeStatus("in_progress")
+                      ? "text-white"
+                      : "text-gray-500"
+                  }`}
+                >
                   Iniciar
                 </Text>
               </TouchableOpacity>
-              
+
               <TouchableOpacity
                 onPress={() => handleStatusChange("completed")}
                 disabled={!canChangeStatus("completed")}
                 className={`flex-1 py-3 px-4 rounded-xl ${
-                  canChangeStatus("completed")
-                    ? "bg-green-500"
-                    : "bg-gray-300"
+                  canChangeStatus("completed") ? "bg-green-500" : "bg-gray-300"
                 }`}
               >
-                <Text className={`text-center font-medium ${
-                  canChangeStatus("completed") ? "text-white" : "text-gray-500"
-                }`}>
+                <Text
+                  className={`text-center font-medium ${
+                    canChangeStatus("completed")
+                      ? "text-white"
+                      : "text-gray-500"
+                  }`}
+                >
                   Finalizar
                 </Text>
               </TouchableOpacity>
@@ -363,7 +411,9 @@ export default function NoteDetailScreen() {
               </Text>
               <TouchableOpacity className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center">
                 <Ionicons name="camera" size={24} color="#9CA3AF" />
-                <Text className="text-gray-500 mt-2">Adicionar fotos ou vídeos</Text>
+                <Text className="text-gray-500 mt-2">
+                  Adicionar fotos ou vídeos
+                </Text>
               </TouchableOpacity>
             </View>
 
