@@ -1,9 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
+import * as MediaLibrary from "expo-media-library";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
+  Image,
   ScrollView,
   Text,
   TextInput,
@@ -95,11 +98,17 @@ const serviceNotes = [
 
 type NoteStatus = "not_started" | "in_progress" | "completed";
 
+interface Attachment {
+  uri: string;
+  type: string;
+  name: string;
+}
+
 interface NoteFormData {
   whatWasDone: string;
   materialsUsed: string;
   observations: string;
-  attachments: string[];
+  attachments: Attachment[];
   clientSignature: string;
 }
 
@@ -176,7 +185,7 @@ export default function NoteDetailScreen() {
 
   const updateFormData = async (
     field: keyof NoteFormData,
-    value: string | string[]
+    value: string | string[] | Attachment[]
   ) => {
     const newData = { ...formData, [field]: value };
     setFormData(newData);
@@ -252,6 +261,87 @@ export default function NoteDetailScreen() {
     // Aqui você salvaria os dados no backend
     Alert.alert("Sucesso", "Nota salva com sucesso!");
     router.push("/(tabs)");
+  };
+
+  // Função para solicitar permissões
+  const requestPermissions = async () => {
+    const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
+    const { status: mediaStatus } = await MediaLibrary.requestPermissionsAsync();
+    
+    if (cameraStatus !== 'granted' || mediaStatus !== 'granted') {
+      Alert.alert(
+        'Permissões necessárias',
+        'Este app precisa de acesso à câmera e galeria para adicionar fotos e vídeos.'
+      );
+      return false;
+    }
+    return true;
+  };
+
+  // Função para escolher foto da galeria
+  const pickImage = async () => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.All,
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const newAttachment = {
+        uri: result.assets[0].uri,
+        type: result.assets[0].type || 'image',
+        name: result.assets[0].fileName || `attachment_${Date.now()}`,
+      };
+      
+      const updatedAttachments = [...formData.attachments, newAttachment];
+      await updateFormData('attachments', updatedAttachments);
+    }
+  };
+
+  // Função para tirar foto
+  const takePhoto = async () => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const newAttachment = {
+        uri: result.assets[0].uri,
+        type: 'image',
+        name: `photo_${Date.now()}.jpg`,
+      };
+      
+      const updatedAttachments = [...formData.attachments, newAttachment];
+      await updateFormData('attachments', updatedAttachments);
+    }
+  };
+
+  // Função para mostrar opções de mídia
+  const showMediaOptions = () => {
+    Alert.alert(
+      'Adicionar Mídia',
+      'Escolha uma opção:',
+      [
+        { text: 'Galeria', onPress: pickImage },
+        { text: 'Câmera', onPress: takePhoto },
+        { text: 'Cancelar', style: 'cancel' }
+      ]
+    );
+  };
+
+  // Função para remover anexo
+  const removeAttachment = async (index: number) => {
+    const updatedAttachments = formData.attachments.filter((_, i) => i !== index);
+    await updateFormData('attachments', updatedAttachments);
   };
 
   if (!note) {
@@ -440,12 +530,57 @@ export default function NoteDetailScreen() {
               <Text className="text-sm font-medium text-gray-700 mb-2">
                 Anexos (Fotos/Vídeos)
               </Text>
-              <TouchableOpacity className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center">
+              
+              {/* Botão para adicionar mídia */}
+              <TouchableOpacity 
+                onPress={showMediaOptions}
+                className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center mb-3"
+              >
                 <Ionicons name="camera" size={24} color="#9CA3AF" />
                 <Text className="text-gray-500 mt-2">
                   Adicionar fotos ou vídeos
                 </Text>
               </TouchableOpacity>
+
+              {/* Lista de anexos */}
+              {formData.attachments.length > 0 && (
+                <View className="space-y-2">
+                  <Text className="text-sm font-medium text-gray-700">
+                    Anexos adicionados ({formData.attachments.length})
+                  </Text>
+                  {formData.attachments.map((attachment, index) => (
+                    <View key={index} className="bg-white rounded-lg p-3 border border-gray-200 flex-row items-center">
+                      <View className="flex-1 flex-row items-center">
+                        {attachment.type === 'image' ? (
+                          <Image 
+                            source={{ uri: attachment.uri }} 
+                            className="w-12 h-12 rounded-lg mr-3"
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View className="w-12 h-12 bg-red-100 rounded-lg mr-3 items-center justify-center">
+                            <Ionicons name="videocam" size={20} color="#DC2626" />
+                          </View>
+                        )}
+                        <View className="flex-1">
+                          <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
+                            {attachment.name}
+                          </Text>
+                          <Text className="text-xs text-gray-500">
+                            {attachment.type === 'image' ? 'Foto' : 'Vídeo'}
+                          </Text>
+                        </View>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => removeAttachment(index)}
+                        className="w-8 h-8 bg-red-100 rounded-full items-center justify-center ml-2"
+                      >
+                        <Ionicons name="close" size={16} color="#DC2626" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
 
             {/* Client Signature */}
