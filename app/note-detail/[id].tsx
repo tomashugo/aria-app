@@ -1,12 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
-import React, { useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
+  Modal,
   ScrollView,
   Text,
   TextInput,
@@ -14,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import SignatureCanvas from "react-native-signature-canvas";
 
 // Dados das notas de serviço baseados na API
 const serviceNotes = [
@@ -130,6 +132,8 @@ export default function NoteDetailScreen() {
     attachments: [],
     clientSignature: "",
   });
+  const [showSignatureModal, setShowSignatureModal] = useState(false);
+  const signatureRef = useRef<any>(null);
 
   // Timer effect
   useEffect(() => {
@@ -265,13 +269,15 @@ export default function NoteDetailScreen() {
 
   // Função para solicitar permissões
   const requestPermissions = async () => {
-    const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
-    const { status: mediaStatus } = await MediaLibrary.requestPermissionsAsync();
-    
-    if (cameraStatus !== 'granted' || mediaStatus !== 'granted') {
+    const { status: cameraStatus } =
+      await ImagePicker.requestCameraPermissionsAsync();
+    const { status: mediaStatus } =
+      await MediaLibrary.requestPermissionsAsync();
+
+    if (cameraStatus !== "granted" || mediaStatus !== "granted") {
       Alert.alert(
-        'Permissões necessárias',
-        'Este app precisa de acesso à câmera e galeria para adicionar fotos e vídeos.'
+        "Permissões necessárias",
+        "Este app precisa de acesso à câmera e galeria para adicionar fotos e vídeos."
       );
       return false;
     }
@@ -293,12 +299,12 @@ export default function NoteDetailScreen() {
     if (!result.canceled && result.assets[0]) {
       const newAttachment = {
         uri: result.assets[0].uri,
-        type: result.assets[0].type || 'image',
+        type: result.assets[0].type || "image",
         name: result.assets[0].fileName || `attachment_${Date.now()}`,
       };
-      
+
       const updatedAttachments = [...formData.attachments, newAttachment];
-      await updateFormData('attachments', updatedAttachments);
+      await updateFormData("attachments", updatedAttachments);
     }
   };
 
@@ -316,32 +322,66 @@ export default function NoteDetailScreen() {
     if (!result.canceled && result.assets[0]) {
       const newAttachment = {
         uri: result.assets[0].uri,
-        type: 'image',
+        type: "image",
         name: `photo_${Date.now()}.jpg`,
       };
-      
+
       const updatedAttachments = [...formData.attachments, newAttachment];
-      await updateFormData('attachments', updatedAttachments);
+      await updateFormData("attachments", updatedAttachments);
     }
   };
 
   // Função para mostrar opções de mídia
   const showMediaOptions = () => {
-    Alert.alert(
-      'Adicionar Mídia',
-      'Escolha uma opção:',
-      [
-        { text: 'Galeria', onPress: pickImage },
-        { text: 'Câmera', onPress: takePhoto },
-        { text: 'Cancelar', style: 'cancel' }
-      ]
-    );
+    Alert.alert("Adicionar Mídia", "Escolha uma opção:", [
+      { text: "Galeria", onPress: pickImage },
+      { text: "Câmera", onPress: takePhoto },
+      { text: "Cancelar", style: "cancel" },
+    ]);
   };
 
   // Função para remover anexo
   const removeAttachment = async (index: number) => {
-    const updatedAttachments = formData.attachments.filter((_, i) => i !== index);
-    await updateFormData('attachments', updatedAttachments);
+    const updatedAttachments = formData.attachments.filter(
+      (_, i) => i !== index
+    );
+    await updateFormData("attachments", updatedAttachments);
+  };
+
+  // Função para abrir modal de assinatura
+  const openSignatureModal = () => {
+    setShowSignatureModal(true);
+  };
+
+  // Função para fechar modal de assinatura
+  const closeSignatureModal = () => {
+    setShowSignatureModal(false);
+  };
+
+  // Função para salvar assinatura
+  const saveSignature = async (signature: string) => {
+    await updateFormData("clientSignature", signature);
+    setShowSignatureModal(false);
+    Alert.alert("Sucesso", "Assinatura capturada com sucesso!");
+  };
+
+  // Função para limpar assinatura
+  const clearSignature = () => {
+    if (signatureRef.current) {
+      signatureRef.current.clearSignature();
+    }
+  };
+
+  // Função para confirmar assinatura
+  const confirmSignature = () => {
+    if (signatureRef.current) {
+      signatureRef.current.readSignature();
+    }
+  };
+
+  // Callback quando a assinatura é capturada
+  const handleSignature = (signature: string) => {
+    saveSignature(signature);
   };
 
   if (!note) {
@@ -530,9 +570,9 @@ export default function NoteDetailScreen() {
               <Text className="text-sm font-medium text-gray-700 mb-2">
                 Anexos (Fotos/Vídeos)
               </Text>
-              
+
               {/* Botão para adicionar mídia */}
-              <TouchableOpacity 
+              <TouchableOpacity
                 onPress={showMediaOptions}
                 className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center mb-3"
               >
@@ -549,25 +589,35 @@ export default function NoteDetailScreen() {
                     Anexos adicionados ({formData.attachments.length})
                   </Text>
                   {formData.attachments.map((attachment, index) => (
-                    <View key={index} className="bg-white rounded-lg p-3 border border-gray-200 flex-row items-center">
+                    <View
+                      key={index}
+                      className="bg-white rounded-lg p-3 border border-gray-200 flex-row items-center"
+                    >
                       <View className="flex-1 flex-row items-center">
-                        {attachment.type === 'image' ? (
-                          <Image 
-                            source={{ uri: attachment.uri }} 
+                        {attachment.type === "image" ? (
+                          <Image
+                            source={{ uri: attachment.uri }}
                             className="w-12 h-12 rounded-lg mr-3"
                             resizeMode="cover"
                           />
                         ) : (
                           <View className="w-12 h-12 bg-red-100 rounded-lg mr-3 items-center justify-center">
-                            <Ionicons name="videocam" size={20} color="#DC2626" />
+                            <Ionicons
+                              name="videocam"
+                              size={20}
+                              color="#DC2626"
+                            />
                           </View>
                         )}
                         <View className="flex-1">
-                          <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
+                          <Text
+                            className="text-sm font-medium text-gray-900"
+                            numberOfLines={1}
+                          >
                             {attachment.name}
                           </Text>
                           <Text className="text-xs text-gray-500">
-                            {attachment.type === 'image' ? 'Foto' : 'Vídeo'}
+                            {attachment.type === "image" ? "Foto" : "Vídeo"}
                           </Text>
                         </View>
                       </View>
@@ -588,10 +638,36 @@ export default function NoteDetailScreen() {
               <Text className="text-sm font-medium text-gray-700 mb-2">
                 Assinatura do Cliente
               </Text>
-              <TouchableOpacity className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center">
-                <Ionicons name="create" size={24} color="#9CA3AF" />
-                <Text className="text-gray-500 mt-2">Capturar assinatura</Text>
-              </TouchableOpacity>
+              
+              {formData.clientSignature ? (
+                <View className="bg-white rounded-xl p-4 border border-gray-200">
+                  <View className="flex-row items-center justify-between mb-3">
+                    <Text className="text-sm font-medium text-green-600">
+                      ✓ Assinatura capturada
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => updateFormData("clientSignature", "")}
+                      className="w-6 h-6 bg-red-100 rounded-full items-center justify-center"
+                    >
+                      <Ionicons name="close" size={14} color="#DC2626" />
+                    </TouchableOpacity>
+                  </View>
+                  <View className="bg-gray-50 rounded-lg p-3 items-center">
+                    <Ionicons name="checkmark-circle" size={32} color="#10B981" />
+                    <Text className="text-sm text-gray-600 mt-1">
+                      Assinatura digital capturada
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <TouchableOpacity 
+                  onPress={openSignatureModal}
+                  className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center"
+                >
+                  <Ionicons name="create" size={24} color="#9CA3AF" />
+                  <Text className="text-gray-500 mt-2">Capturar assinatura</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         )}
@@ -599,6 +675,85 @@ export default function NoteDetailScreen() {
 
       {/* Bottom spacing */}
       <View style={{ height: insets.bottom + 20 }} />
+
+      {/* Signature Modal */}
+      <Modal
+        visible={showSignatureModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+      >
+        <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
+          {/* Header */}
+          <View className="bg-white px-6 py-4 flex-row items-center justify-between border-b border-gray-200">
+            <TouchableOpacity
+              onPress={closeSignatureModal}
+              className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center"
+            >
+              <Ionicons name="close" size={20} color="#374151" />
+            </TouchableOpacity>
+            <Text className="text-lg font-semibold text-gray-900">
+              Assinatura do Cliente
+            </Text>
+            <TouchableOpacity
+              onPress={clearSignature}
+              className="w-10 h-10 bg-red-100 rounded-full items-center justify-center"
+            >
+              <Ionicons name="trash" size={20} color="#DC2626" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Signature Canvas */}
+          <View className="flex-1 bg-gray-50">
+            <View className="flex-1 m-4 bg-white rounded-xl border border-gray-200">
+              <SignatureCanvas
+                ref={signatureRef}
+                onOK={handleSignature}
+                descriptionText="Assine aqui"
+                clearText="Limpar"
+                confirmText="Confirmar"
+                webStyle={`
+                  .m-signature-pad {
+                    box-shadow: none;
+                    border: none;
+                  }
+                  .m-signature-pad--body {
+                    border: none;
+                  }
+                  .m-signature-pad--footer {
+                    display: none;
+                  }
+                `}
+                style={{
+                  flex: 1,
+                  backgroundColor: "white",
+                }}
+              />
+            </View>
+          </View>
+
+          {/* Footer */}
+          <View className="bg-white px-6 py-4 border-t border-gray-200">
+            <View className="flex-row space-x-3">
+              <TouchableOpacity
+                onPress={closeSignatureModal}
+                className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
+              >
+                <Text className="text-center font-medium text-gray-700">
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={confirmSignature}
+                className="flex-1 py-3 px-4 bg-blue-500 rounded-xl"
+              >
+                <Text className="text-center font-medium text-white">
+                  Confirmar Assinatura
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
