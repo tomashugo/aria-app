@@ -5,45 +5,78 @@ import React, { useEffect, useState } from "react";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Dados mockados das notas de serviço com coordenadas
+// Dados das notas de serviço baseados na API
 const serviceNotes = [
   {
-    id: 1,
-    title: "Instalação de tomadas na sala",
-    address: "Rua das Flores, 123 - Centro",
+    id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
+    number: "1402429533",
+    title: "VERIFICAÇÃO SMLC",
+    address: "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
+    installation: "420466369",
+    clientName: "CITTA TELECOM LTDA",
     time: "09:00",
-    status: "pending",
-    priority: "high",
-    description: "Instalar 3 tomadas na parede da sala de estar",
+    status: "Aberto",
+    priority: 60,
+    estimatedTime: 40,
+    estimatedCost: null,
+    description: "Verificação SMLC - Sistema de Medição de Leitura de Consumo",
     coordinates: {
-      latitude: -23.5505,
-      longitude: -46.6333,
+      latitude: -22.97276378,
+      longitude: -43.3974463,
     },
   },
   {
-    id: 2,
-    title: "Manutenção do quadro elétrico",
-    address: "Av. Principal, 456 - Bairro Novo",
+    id: "1b418355-2c17-47be-a125-bcdc22c6755e",
+    number: "1404507294",
+    title: "RELIGA",
+    address: "R NOVA 61, FAVELA ITARARE, RIO DE JANEIRO",
+    installation: "412185740",
+    clientName: "JAMIL VIEIRA DE OLIVEIRA",
     time: "14:00",
-    status: "pending",
-    priority: "medium",
-    description: "Verificar e ajustar disjuntores do quadro principal",
+    status: "Aberto",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: "120",
+    description: "Religação de energia elétrica",
     coordinates: {
-      latitude: -23.5515,
-      longitude: -46.6343,
+      latitude: -22.86024512,
+      longitude: -43.26898816,
     },
   },
   {
-    id: 3,
-    title: "Troca de lâmpadas LED",
-    address: "Rua da Luz, 789 - Jardim",
+    id: "ff0871a5-a897-4d70-b799-fa64d739cb48",
+    number: "1400782929",
+    title: "OUVIDORIA",
+    address: "R ITAPECERICA 1SN FD, REALENGO, RIO DE JANEIRO",
+    installation: "411445485",
+    clientName: "RAQUEL MENDES MARTINS",
     time: "16:30",
-    status: "completed",
-    priority: "low",
-    description: "Substituir 5 lâmpadas fluorescentes por LED",
+    status: "Aberto",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: "120",
+    description: "Atendimento via ouvidoria",
     coordinates: {
-      latitude: -23.5525,
-      longitude: -46.6353,
+      latitude: null,
+      longitude: null,
+    },
+  },
+  {
+    id: "22e1dfd5-e5f2-490e-a633-8dd2c3332df0",
+    number: "1404081105",
+    title: "PROCESSO JUD",
+    address: "R MIRANGA 477A CA 3, REALENGO, RIO DE JANEIRO",
+    installation: "414271031",
+    clientName: "ALEXANDRE DA SILVA MOURA",
+    time: "11:00",
+    status: "Aberto",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: null,
+    description: "Processo judicial",
+    coordinates: {
+      latitude: null,
+      longitude: null,
     },
   },
 ];
@@ -90,25 +123,24 @@ export default function MapScreen() {
     }
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "#EF4444";
-      case "medium":
-        return "#F59E0B";
-      case "low":
-        return "#10B981";
-      default:
-        return "#6B7280";
+  const getPriorityColor = (priority: number) => {
+    if (priority >= 60) {
+      return "#EF4444"; // Alta prioridade
+    } else if (priority >= 30) {
+      return "#F59E0B"; // Média prioridade
+    } else {
+      return "#10B981"; // Baixa prioridade
     }
   };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case "completed":
+      case "Concluído":
         return "checkmark-circle";
-      case "pending":
+      case "Aberto":
         return "time";
+      case "Em Andamento":
+        return "play-circle";
       default:
         return "help-circle";
     }
@@ -179,44 +211,61 @@ export default function MapScreen() {
                   style={{ backgroundColor: getPriorityColor(task.priority) }}
                 />
                 <View className="flex-1">
-                  <Text className="text-base font-semibold text-gray-900 mb-1">
-                    {task.title}
-                  </Text>
+                  <View className="flex-row items-start justify-between mb-1">
+                    <Text className="text-base font-semibold text-gray-900 flex-1">
+                      {task.title}
+                    </Text>
+                    <Text className="text-xs text-gray-500 ml-2">
+                      #{task.number}
+                    </Text>
+                  </View>
                   <Text className="text-sm text-gray-600 mb-2">
                     {task.description}
                   </Text>
+                  <Text className="text-xs text-gray-500 mb-2">
+                    Cliente: {task.clientName}
+                  </Text>
                   <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center">
+                    <View className="flex-row items-center flex-1">
                       <Ionicons name="location" size={14} color="#6B7280" />
-                      <Text className="text-xs text-gray-500 ml-1">
+                      <Text className="text-xs text-gray-500 ml-1 flex-1" numberOfLines={1}>
                         {task.address}
                       </Text>
                     </View>
-                    <View className="flex-row items-center">
+                    <View className="flex-row items-center ml-4">
                       <Ionicons name="time" size={14} color="#6B7280" />
                       <Text className="text-xs text-gray-500 ml-1">
                         {task.time}
                       </Text>
                     </View>
                   </View>
-                  <View className="flex-row items-center mt-2">
+                  <View className="flex-row items-center justify-between mt-2">
                     <View
                       className={`px-2 py-1 rounded-full ${
-                        task.status === "completed"
+                        task.status === "Concluído"
                           ? "bg-green-100"
+                          : task.status === "Em Andamento"
+                          ? "bg-blue-100"
                           : "bg-yellow-100"
                       }`}
                     >
                       <Text
                         className={`text-xs font-medium ${
-                          task.status === "completed"
+                          task.status === "Concluído"
                             ? "text-green-800"
+                            : task.status === "Em Andamento"
+                            ? "text-blue-800"
                             : "text-yellow-800"
                         }`}
                       >
-                        {task.status === "completed" ? "Concluída" : "Pendente"}
+                        {task.status}
                       </Text>
                     </View>
+                    {task.estimatedCost && (
+                      <Text className="text-xs text-green-600 font-medium">
+                        R$ {task.estimatedCost}
+                      </Text>
+                    )}
                   </View>
                 </View>
               </View>

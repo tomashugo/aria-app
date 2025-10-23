@@ -4,34 +4,83 @@ import React, { useState } from "react";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Dados mockados das notas de serviço
+// Dados das notas de serviço baseados na API
 const serviceNotes = [
   {
-    id: 1,
-    title: "Instalação de tomadas na sala",
-    address: "Rua das Flores, 123 - Centro",
+    id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
+    number: "1402429533",
+    title: "VERIFICAÇÃO SMLC",
+    address: "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
+    installation: "420466369",
+    clientName: "CITTA TELECOM LTDA",
     time: "09:00",
-    status: "pending",
-    priority: "high",
-    description: "Instalar 3 tomadas na parede da sala de estar",
+    status: "Aberto",
+    priority: 60,
+    estimatedTime: 40,
+    estimatedCost: null,
+    description: "Verificação SMLC - Sistema de Medição de Leitura de Consumo",
+    createdAt: "2025-10-21T01:48:51.321Z",
+    coordinates: {
+      latitude: -22.97276378,
+      longitude: -43.3974463,
+    },
   },
   {
-    id: 2,
-    title: "Manutenção do quadro elétrico",
-    address: "Av. Principal, 456 - Bairro Novo",
+    id: "1b418355-2c17-47be-a125-bcdc22c6755e",
+    number: "1404507294",
+    title: "RELIGA",
+    address: "R NOVA 61, FAVELA ITARARE, RIO DE JANEIRO",
+    installation: "412185740",
+    clientName: "JAMIL VIEIRA DE OLIVEIRA",
     time: "14:00",
-    status: "pending",
-    priority: "medium",
-    description: "Verificar e ajustar disjuntores do quadro principal",
+    status: "Aberto",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: "120",
+    description: "Religação de energia elétrica",
+    createdAt: "2025-10-21T01:48:51.344Z",
+    coordinates: {
+      latitude: -22.86024512,
+      longitude: -43.26898816,
+    },
   },
   {
-    id: 3,
-    title: "Troca de lâmpadas LED",
-    address: "Rua da Luz, 789 - Jardim",
+    id: "ff0871a5-a897-4d70-b799-fa64d739cb48",
+    number: "1400782929",
+    title: "OUVIDORIA",
+    address: "R ITAPECERICA 1SN FD, REALENGO, RIO DE JANEIRO",
+    installation: "411445485",
+    clientName: "RAQUEL MENDES MARTINS",
     time: "16:30",
-    status: "completed",
-    priority: "low",
-    description: "Substituir 5 lâmpadas fluorescentes por LED",
+    status: "Aberto",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: "120",
+    description: "Atendimento via ouvidoria",
+    createdAt: "2025-10-21T01:48:51.364Z",
+    coordinates: {
+      latitude: null,
+      longitude: null,
+    },
+  },
+  {
+    id: "22e1dfd5-e5f2-490e-a633-8dd2c3332df0",
+    number: "1404081105",
+    title: "PROCESSO JUD",
+    address: "R MIRANGA 477A CA 3, REALENGO, RIO DE JANEIRO",
+    installation: "414271031",
+    clientName: "ALEXANDRE DA SILVA MOURA",
+    time: "11:00",
+    status: "Aberto",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: null,
+    description: "Processo judicial",
+    createdAt: "2025-10-21T01:48:51.385Z",
+    coordinates: {
+      latitude: null,
+      longitude: null,
+    },
   },
 ];
 
@@ -57,24 +106,21 @@ export default function HomeScreen() {
     "Dez",
   ];
 
-  const pendingTasks = serviceNotes.filter((task) => task.status === "pending");
+  const pendingTasks = serviceNotes.filter((task) => task.status === "Aberto");
   const completedTasks = serviceNotes.filter(
-    (task) => task.status === "completed"
+    (task) => task.status === "Concluído"
   );
   const progressPercentage = Math.round(
     (completedTasks.length / serviceNotes.length) * 100
   );
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "bg-red-500";
-      case "medium":
-        return "bg-yellow-500";
-      case "low":
-        return "bg-green-500";
-      default:
-        return "bg-gray-500";
+  const getPriorityColor = (priority: number) => {
+    if (priority >= 60) {
+      return "bg-red-500"; // Alta prioridade
+    } else if (priority >= 30) {
+      return "bg-yellow-500"; // Média prioridade
+    } else {
+      return "bg-green-500"; // Baixa prioridade
     }
   };
 
@@ -179,26 +225,42 @@ export default function HomeScreen() {
               <View className="flex-row items-start">
                 <View
                   className={`w-6 h-6 rounded-full border-2 mr-4 mt-1 items-center justify-center ${
-                    task.status === "completed"
+                    task.status === "Concluído"
                       ? "bg-green-500 border-green-500"
+                      : task.status === "Em Andamento"
+                      ? "bg-blue-500 border-blue-500"
                       : "border-gray-300"
                   }`}
                 >
-                  {task.status === "completed" && (
+                  {task.status === "Concluído" && (
                     <Ionicons name="checkmark" size={14} color="white" />
+                  )}
+                  {task.status === "Em Andamento" && (
+                    <Ionicons name="play" size={14} color="white" />
+                  )}
+                  {task.status === "Aberto" && (
+                    <Ionicons name="time" size={14} color="#9CA3AF" />
                   )}
                 </View>
                 <View className="flex-1">
-                  <Text className="text-base font-semibold text-gray-900 mb-2">
-                    {task.title}
-                  </Text>
-                  <Text className="text-sm text-gray-600 mb-3 leading-5">
+                  <View className="flex-row items-start justify-between mb-2">
+                    <Text className="text-base font-semibold text-gray-900 flex-1">
+                      {task.title}
+                    </Text>
+                    <Text className="text-xs text-gray-500 ml-2">
+                      #{task.number}
+                    </Text>
+                  </View>
+                  <Text className="text-sm text-gray-600 mb-2 leading-5">
                     {task.description}
+                  </Text>
+                  <Text className="text-xs text-gray-500 mb-3">
+                    Cliente: {task.clientName}
                   </Text>
                   <View className="flex-row items-center justify-between mb-3">
                     <View className="flex-row items-center flex-1">
                       <Ionicons name="location" size={14} color="#6B7280" />
-                      <Text className="text-xs text-gray-500 ml-2 flex-1">
+                      <Text className="text-xs text-gray-500 ml-2 flex-1" numberOfLines={1}>
                         {task.address}
                       </Text>
                     </View>
@@ -209,15 +271,22 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View className="flex-row items-center">
-                    <View
-                      className={`w-2 h-2 rounded-full mr-2 ${getPriorityColor(
-                        task.priority
-                      )}`}
-                    />
-                    <Text className="text-xs text-gray-500 capitalize">
-                      {task.priority}
-                    </Text>
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center">
+                      <View
+                        className={`w-2 h-2 rounded-full mr-2 ${getPriorityColor(
+                          task.priority
+                        )}`}
+                      />
+                      <Text className="text-xs text-gray-500">
+                        Prioridade {task.priority >= 60 ? "Alta" : task.priority >= 30 ? "Média" : "Baixa"}
+                      </Text>
+                    </View>
+                    {task.estimatedCost && (
+                      <Text className="text-xs text-green-600 font-medium">
+                        R$ {task.estimatedCost}
+                      </Text>
+                    )}
                   </View>
                 </View>
               </View>
