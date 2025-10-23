@@ -1,112 +1,225 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
+import React, { useEffect, useState } from "react";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+// Dados mockados das notas de serviço com coordenadas
+const serviceNotes = [
+  {
+    id: 1,
+    title: "Instalação de tomadas na sala",
+    address: "Rua das Flores, 123 - Centro",
+    time: "09:00",
+    status: "pending",
+    priority: "high",
+    description: "Instalar 3 tomadas na parede da sala de estar",
+    coordinates: {
+      latitude: -23.5505,
+      longitude: -46.6333,
+    },
+  },
+  {
+    id: 2,
+    title: "Manutenção do quadro elétrico",
+    address: "Av. Principal, 456 - Bairro Novo",
+    time: "14:00",
+    status: "pending",
+    priority: "medium",
+    description: "Verificar e ajustar disjuntores do quadro principal",
+    coordinates: {
+      latitude: -23.5515,
+      longitude: -46.6343,
+    },
+  },
+  {
+    id: 3,
+    title: "Troca de lâmpadas LED",
+    address: "Rua da Luz, 789 - Jardim",
+    time: "16:30",
+    status: "completed",
+    priority: "low",
+    description: "Substituir 5 lâmpadas fluorescentes por LED",
+    coordinates: {
+      latitude: -23.5525,
+      longitude: -46.6353,
+    },
+  },
+];
 
-export default function TabTwoScreen() {
+export default function MapScreen() {
+  const [location, setLocation] = useState<Location.LocationObject | null>(
+    null
+  );
+  const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [region, setRegion] = useState({
+    latitude: -23.5505,
+    longitude: -46.6333,
+    latitudeDelta: 0.01,
+    longitudeDelta: 0.01,
+  });
+
+  useEffect(() => {
+    getCurrentLocation();
+  }, []);
+
+  const getCurrentLocation = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Permissão negada",
+          "Permissão para acessar localização foi negada"
+        );
+        return;
+      }
+
+      const currentLocation = await Location.getCurrentPositionAsync({});
+      setLocation(currentLocation);
+      setRegion({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      });
+    } catch (error) {
+      console.error("Erro ao obter localização:", error);
+    }
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case "high":
+        return "#EF4444";
+      case "medium":
+        return "#F59E0B";
+      case "low":
+        return "#10B981";
+      default:
+        return "#6B7280";
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "completed":
+        return "checkmark-circle";
+      case "pending":
+        return "time";
+      default:
+        return "help-circle";
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <View className="flex-1">
+      {/* Header */}
+      <View className="pt-12 pb-4 px-6 bg-white flex-row items-center justify-between">
+        <TouchableOpacity className="w-10 h-10 bg-black rounded-full items-center justify-center">
+          <Ionicons name="arrow-back" size={20} color="white" />
+        </TouchableOpacity>
+        <Text className="text-lg font-semibold text-gray-900">
+          Notas de Serviço
+        </Text>
+        <TouchableOpacity className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center">
+          <Ionicons name="ellipsis-horizontal" size={20} color="#374151" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Map Placeholder */}
+      <View className="flex-1 bg-gray-100">
+        <View className="flex-1 bg-gray-200 items-center justify-center">
+          <Ionicons name="map" size={80} color="#9CA3AF" />
+          <Text className="text-gray-500 text-lg font-medium mt-4">
+            Mapa em Desenvolvimento
+          </Text>
+          <Text className="text-gray-400 text-sm mt-2 text-center px-8">
+            A funcionalidade de mapa será implementada em breve
+          </Text>
+        </View>
+
+        {/* Map controls */}
+        <View className="absolute right-4 top-4 space-y-2">
+          <TouchableOpacity
+            className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg"
+            onPress={getCurrentLocation}
+          >
+            <Ionicons name="locate" size={20} color="#374151" />
+          </TouchableOpacity>
+          <TouchableOpacity className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg">
+            <Ionicons name="add" size={20} color="#374151" />
+          </TouchableOpacity>
+          <TouchableOpacity className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg">
+            <Ionicons name="remove" size={20} color="#374151" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Service Notes List */}
+      <View className="bg-white rounded-t-3xl shadow-lg max-h-80">
+        <View className="w-12 h-1 bg-gray-300 rounded-full mx-auto mt-2 mb-4" />
+
+        <ScrollView className="px-6 pb-6">
+          <Text className="text-lg font-semibold text-gray-900 mb-4">
+            Notas de Serviço no Mapa
+          </Text>
+
+          {serviceNotes.map((task) => (
+            <TouchableOpacity
+              key={task.id}
+              className="bg-gray-50 rounded-xl p-4 mb-3 border border-gray-200"
+              onPress={() => setSelectedTask(task)}
+            >
+              <View className="flex-row items-start">
+                <View
+                  className={`w-4 h-4 rounded-full mr-3 mt-1`}
+                  style={{ backgroundColor: getPriorityColor(task.priority) }}
+                />
+                <View className="flex-1">
+                  <Text className="text-base font-semibold text-gray-900 mb-1">
+                    {task.title}
+                  </Text>
+                  <Text className="text-sm text-gray-600 mb-2">
+                    {task.description}
+                  </Text>
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center">
+                      <Ionicons name="location" size={14} color="#6B7280" />
+                      <Text className="text-xs text-gray-500 ml-1">
+                        {task.address}
+                      </Text>
+                    </View>
+                    <View className="flex-row items-center">
+                      <Ionicons name="time" size={14} color="#6B7280" />
+                      <Text className="text-xs text-gray-500 ml-1">
+                        {task.time}
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="flex-row items-center mt-2">
+                    <View
+                      className={`px-2 py-1 rounded-full ${
+                        task.status === "completed"
+                          ? "bg-green-100"
+                          : "bg-yellow-100"
+                      }`}
+                    >
+                      <Text
+                        className={`text-xs font-medium ${
+                          task.status === "completed"
+                            ? "text-green-800"
+                            : "text-yellow-800"
+                        }`}
+                      >
+                        {task.status === "completed" ? "Concluída" : "Pendente"}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
-  },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-});
