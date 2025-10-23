@@ -124,7 +124,7 @@ export default function NoteDetailScreen() {
 
   // Timer effect
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
 
     if (status === "in_progress" && startTime) {
       interval = setInterval(() => {
@@ -251,7 +251,7 @@ export default function NoteDetailScreen() {
   const handleSave = () => {
     // Aqui você salvaria os dados no backend
     Alert.alert("Sucesso", "Nota salva com sucesso!");
-    router.back();
+    router.push("/(tabs)");
   };
 
   if (!note) {
@@ -267,7 +267,7 @@ export default function NoteDetailScreen() {
       {/* Header */}
       <View className="bg-white px-6 py-4 flex-row items-center justify-between border-b border-gray-200">
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.push("/(tabs)")}
           className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center"
         >
           <Ionicons name="arrow-back" size={20} color="#374151" />
