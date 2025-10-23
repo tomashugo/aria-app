@@ -5,6 +5,7 @@ import * as MediaLibrary from "expo-media-library";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   AppState,
   Image,
@@ -17,6 +18,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SignatureCanvas from "react-native-signature-canvas";
+import { WebView } from "react-native-webview";
 
 // Dados das notas de serviço baseados na API
 const serviceNotes = [
@@ -137,6 +139,7 @@ export default function NoteDetailScreen() {
   const signatureRef = useRef<any>(null);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<Date | null>(null);
+  const [isMapLoading, setIsMapLoading] = useState(true);
 
   // Timer effect
   useEffect(() => {
@@ -473,6 +476,109 @@ export default function NoteDetailScreen() {
     saveSignature(signature);
   };
 
+  // Função para gerar HTML do Google Maps
+  const generateMapHTML = (latitude: number, longitude: number) => {
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+          <meta name="apple-mobile-web-app-capable" content="yes">
+          <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+          <style>
+            * {
+              margin: 0;
+              padding: 0;
+              box-sizing: border-box;
+            }
+            body, html {
+              height: 100%;
+              width: 100%;
+              overflow: hidden;
+              background: #f3f4f6;
+            }
+            #map {
+              height: 100%;
+              width: 100%;
+            }
+            #loading {
+              position: absolute;
+              top: 50%;
+              left: 50%;
+              transform: translate(-50%, -50%);
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              color: #6B7280;
+              font-size: 14px;
+            }
+          </style>
+        </head>
+        <body>
+          <div id="loading">Carregando mapa...</div>
+          <div id="map"></div>
+          <script>
+            window.initMap = function() {
+              const loading = document.getElementById('loading');
+              if (loading) loading.style.display = 'none';
+              
+              const location = { lat: ${latitude}, lng: ${longitude} };
+              const mapElement = document.getElementById("map");
+              
+              const map = new google.maps.Map(mapElement, {
+                zoom: 16,
+                center: location,
+                mapTypeControl: true,
+                streetViewControl: false,
+                fullscreenControl: false,
+                zoomControl: true,
+                mapTypeId: 'roadmap',
+                gestureHandling: 'greedy'
+              });
+              
+              const marker = new google.maps.Marker({
+                position: location,
+                map: map,
+                title: "Local de Serviço",
+                animation: google.maps.Animation.DROP,
+              });
+              
+              const infoWindow = new google.maps.InfoWindow({
+                content: \`
+                  <div style="padding: 10px; font-family: -apple-system, sans-serif;">
+                    <strong style="color: #111827; font-size: 14px;">📍 Local de Serviço</strong>
+                    <p style="color: #6B7280; font-size: 12px; margin-top: 4px;">
+                      Lat: ${latitude.toFixed(6)}<br/>
+                      Lng: ${longitude.toFixed(6)}
+                    </p>
+                  </div>
+                \`,
+              });
+              
+              marker.addListener("click", function() {
+                infoWindow.open(map, marker);
+              });
+              
+              // Abrir info window automaticamente
+              setTimeout(function() {
+                infoWindow.open(map, marker);
+              }, 500);
+            };
+            
+            window.onerror = function(msg, url, line) {
+              console.error('Erro no mapa:', msg, 'na linha', line);
+              return false;
+            };
+          </script>
+          <script 
+            src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAKGhpb__u15C1z7q0VAk0pVvNstgUMFS0&callback=initMap&libraries=places&v=weekly" 
+            async 
+            defer
+          ></script>
+        </body>
+      </html>
+    `;
+  };
+
   if (!note) {
     return (
       <View className="flex-1 bg-gray-50 items-center justify-center">
@@ -532,8 +638,101 @@ export default function NoteDetailScreen() {
             </View>
           </View>
 
+          {/* Map Section */}
+          {note.coordinates.latitude && note.coordinates.longitude && (
+            <View className="border-t border-gray-200 pt-4 mt-4">
+              <View className="flex-row items-center justify-between mb-3">
+                <View className="flex-row items-center">
+                  <Text className="text-lg font-semibold text-gray-900">
+                    Localização no Mapa
+                  </Text>
+                  {isMapLoading && (
+                    <ActivityIndicator
+                      size="small"
+                      color="#3B82F6"
+                      style={{ marginLeft: 8 }}
+                    />
+                  )}
+                </View>
+                <View className="bg-blue-500 px-3 py-1 rounded-full">
+                  <Text className="text-xs font-bold text-white">
+                    🌍 Google Maps via WebView
+                  </Text>
+                </View>
+              </View>
+              <View
+                className="rounded-xl overflow-hidden border-2 border-blue-200 bg-gray-100"
+                style={{ height: 300 }}
+              >
+                {isMapLoading && (
+                  <View className="absolute inset-0 items-center justify-center z-10 bg-white">
+                    <ActivityIndicator size="large" color="#3B82F6" />
+                    <Text className="text-gray-600 mt-3 text-sm font-medium">
+                      Carregando Google Maps...
+                    </Text>
+                    <Text className="text-gray-400 mt-1 text-xs">
+                      Via WebView (não é mapa nativo)
+                    </Text>
+                  </View>
+                )}
+                <WebView
+                  originWhitelist={["*"]}
+                  source={{
+                    html: generateMapHTML(
+                      note.coordinates.latitude,
+                      note.coordinates.longitude
+                    ),
+                  }}
+                  style={{ flex: 1, backgroundColor: "#f3f4f6" }}
+                  javaScriptEnabled={true}
+                  domStorageEnabled={true}
+                  startInLoadingState={true}
+                  scalesPageToFit={true}
+                  scrollEnabled={false}
+                  bounces={false}
+                  allowsInlineMediaPlayback={true}
+                  mediaPlaybackRequiresUserAction={false}
+                  allowsFullscreenVideo={false}
+                  geolocationEnabled={true}
+                  onLoadStart={() => {
+                    setIsMapLoading(true);
+                  }}
+                  onLoadEnd={() => {
+                    setIsMapLoading(false);
+                  }}
+                  onError={(syntheticEvent) => {
+                    const { nativeEvent } = syntheticEvent;
+                    console.error("WebView error:", nativeEvent);
+                    setIsMapLoading(false);
+                    Alert.alert(
+                      "Erro ao carregar mapa",
+                      "Não foi possível carregar o Google Maps. Verifique sua conexão."
+                    );
+                  }}
+                  onHttpError={(syntheticEvent) => {
+                    const { nativeEvent } = syntheticEvent;
+                    console.warn("WebView HTTP error:", nativeEvent.statusCode);
+                  }}
+                  onMessage={(event) => {
+                    // Mensagens do WebView podem ser processadas aqui se necessário
+                  }}
+                />
+              </View>
+              <View className="mt-2 bg-green-50 p-3 rounded-lg border border-green-200">
+                <Text className="text-xs text-green-800 font-medium">
+                  ✅ Este é um Google Maps renderizado via WebView
+                  (HTML/JavaScript)
+                </Text>
+                <Text className="text-xs text-green-600 mt-1">
+                  Coordenadas: {note.coordinates.latitude.toFixed(6)},{" "}
+                  {note.coordinates.longitude.toFixed(6)}
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* Status Section */}
-          <View className="border-t border-gray-200 pt-4">
+          <View className="border-t border-gray-200 pt-4 mt-4">
             <Text className="text-lg font-semibold text-gray-900 mb-4">
               Status da Nota
             </Text>

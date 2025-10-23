@@ -1,10 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
-import MapView, { Marker } from "react-native-maps";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WebView } from "react-native-webview";
 
 // Dados das notas de serviço baseados na API
 const serviceNotes = [
@@ -88,14 +95,8 @@ export default function MapScreen() {
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
-  const [selectedTask, setSelectedTask] = useState<any>(null);
-  const [region, setRegion] = useState({
-    latitude: -22.97276378,
-    longitude: -43.3974463,
-    latitudeDelta: 0.05,
-    longitudeDelta: 0.05,
-  });
-  const [mapRef, setMapRef] = useState<MapView | null>(null);
+  const [isMapLoading, setIsMapLoading] = useState(true);
+  const webViewRef = useRef<WebView>(null);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -115,17 +116,28 @@ export default function MapScreen() {
 
       const currentLocation = await Location.getCurrentPositionAsync({});
       setLocation(currentLocation);
-      const newRegion = {
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-        latitudeDelta: 0.05,
-        longitudeDelta: 0.05,
-      };
-      setRegion(newRegion);
 
-      // Anima o mapa para a localização do usuário
-      if (mapRef) {
-        mapRef.animateToRegion(newRegion, 1000);
+      // Centraliza o mapa na localização do usuário
+      if (webViewRef.current) {
+        webViewRef.current.postMessage(
+          JSON.stringify({
+            type: "centerMap",
+            lat: currentLocation.coords.latitude,
+            lng: currentLocation.coords.longitude,
+          })
+        );
+      } else {
+        setTimeout(() => {
+          if (webViewRef.current) {
+            webViewRef.current.postMessage(
+              JSON.stringify({
+                type: "centerMap",
+                lat: currentLocation.coords.latitude,
+                lng: currentLocation.coords.longitude,
+              })
+            );
+          }
+        }, 1000);
       }
     } catch (error) {
       console.error("Erro ao obter localização:", error);
@@ -181,6 +193,269 @@ export default function MapScreen() {
     }
   };
 
+  // Função para escapar strings para uso em JavaScript
+  const escapeString = (str: string) => {
+    return str
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"')
+      .replace(/\n/g, "\\n")
+      .replace(/\r/g, "\\r");
+  };
+
+  // Função para gerar HTML do Google Maps com marcadores
+  const generateMapHTML = () => {
+    const validNotes = serviceNotes.filter(
+      (note) => note.coordinates.latitude && note.coordinates.longitude
+    );
+
+    const markers = validNotes
+      .map((note, index) => {
+        const canAccess = canAccessNote(note.id);
+        const color =
+          note.status === "Concluído"
+            ? "#10B981"
+            : !canAccess
+            ? "#9CA3AF"
+            : "#3B82F6";
+        const icon =
+          note.status === "Concluído"
+            ? "checkmark"
+            : !canAccess
+            ? "lock"
+            : String(index + 1);
+
+        return `{
+  lat: ${note.coordinates.latitude},
+  lng: ${note.coordinates.longitude},
+  id: "${note.id}",
+  title: "${escapeString(note.title)}",
+  description: "${escapeString(note.clientName)}",
+  address: "${escapeString(note.address)}",
+  status: "${note.status}",
+  number: "${note.number}",
+  color: "${color}",
+  icon: "${icon}",
+  canAccess: ${canAccess}
+}`;
+      })
+      .join(",");
+
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+          <meta name="apple-mobile-web-app-capable" content="yes">
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body, html { height: 100%; width: 100%; overflow: hidden; background: #f3f4f6; }
+            #map { height: 100%; width: 100%; }
+            #loading {
+              position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+              font-family: -apple-system, sans-serif; color: #6B7280; font-size: 14px;
+            }
+          </style>
+        </head>
+        <body>
+          <div id="loading">Carregando mapa...</div>
+          <div id="map"></div>
+          <script>
+            let map;
+            let markers = [];
+            let userMarker = null;
+            
+            const markersData = [${markers}];
+            
+            window.initMap = function() {
+              
+              const loading = document.getElementById('loading');
+              if (loading) loading.style.display = 'none';
+              
+              // Centro padrão (Rio de Janeiro)
+              const defaultCenter = { lat: -22.9068, lng: -43.1729 };
+              
+              map = new google.maps.Map(document.getElementById("map"), {
+                zoom: 11,
+                center: defaultCenter,
+                mapTypeControl: true,
+                streetViewControl: false,
+                fullscreenControl: false,
+                zoomControl: true,
+                mapTypeId: 'roadmap',
+                gestureHandling: 'greedy'
+              });
+              
+              // Criar bounds para ajustar zoom automaticamente
+              const bounds = new google.maps.LatLngBounds();
+              
+              // Criar marcadores
+              markersData.forEach(function(markerData, idx) {
+                
+                const marker = new google.maps.Marker({
+                  position: { lat: markerData.lat, lng: markerData.lng },
+                  map: map,
+                  title: markerData.title,
+                  icon: {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    scale: 12,
+                    fillColor: markerData.color,
+                    fillOpacity: 1,
+                    strokeColor: '#FFFFFF',
+                    strokeWeight: 3,
+                  },
+                  label: {
+                    text: String(markerData.icon),
+                    color: '#FFFFFF',
+                    fontSize: '12px',
+                    fontWeight: 'bold'
+                  }
+                });
+                
+                const infoWindow = new google.maps.InfoWindow({
+                  content: \`
+                    <div style="padding: 12px; font-family: -apple-system, sans-serif; min-width: 200px;">
+                      <div style="font-weight: bold; color: \${markerData.color}; font-size: 16px; margin-bottom: 8px;">
+                        \${markerData.title}
+                      </div>
+                      <div style="color: #6B7280; font-size: 12px; margin-bottom: 4px;">
+                        📋 #\${markerData.number}
+                      </div>
+                      <div style="color: #374151; font-size: 13px; margin-bottom: 4px;">
+                        👤 \${markerData.description}
+                      </div>
+                      <div style="color: #6B7280; font-size: 12px; margin-bottom: 8px;">
+                        📍 \${markerData.address}
+                      </div>
+                      <div style="display: inline-block; padding: 4px 8px; border-radius: 12px; background: \${markerData.color}20; color: \${markerData.color}; font-size: 11px; font-weight: 600;">
+                        \${markerData.status}
+                      </div>
+                    </div>
+                  \`
+                });
+                
+                marker.addListener('click', function() {
+                  infoWindow.open(map, marker);
+                  // Enviar mensagem para React Native
+                  if (markerData.canAccess) {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'markerClick',
+                      noteId: markerData.id
+                    }));
+                  } else {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'lockedNote',
+                      noteId: markerData.id
+                    }));
+                  }
+                });
+                
+                markers.push(marker);
+                
+                // Adicionar posição do marcador aos bounds
+                bounds.extend(new google.maps.LatLng(markerData.lat, markerData.lng));
+              });
+              
+              // Ajustar o mapa para mostrar todos os marcadores
+              if (markersData.length > 0) {
+                
+                map.fitBounds(bounds, {
+                  top: 50,
+                  right: 30,
+                  bottom: 200, // Espaço para a lista de notas
+                  left: 30
+                });
+                
+                // Ajustar zoom após o fitBounds
+                setTimeout(function() {
+                  const currentZoom = map.getZoom();
+                  // Garantir zoom mínimo e máximo
+                  if (currentZoom > 14) {
+                    map.setZoom(14);
+                  } else if (currentZoom < 11) {
+                    map.setZoom(11);
+                  }
+                }, 100);
+              }
+            };
+            
+            // Receber mensagens do React Native
+            window.addEventListener('message', function(event) {
+              try {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'centerMap' && map) {
+                  const newCenter = { lat: data.lat, lng: data.lng };
+                  
+                  // Adicionar ou atualizar marcador do usuário
+                  if (userMarker) {
+                    userMarker.setPosition(newCenter);
+                  } else {
+                    userMarker = new google.maps.Marker({
+                      position: newCenter,
+                      map: map,
+                      title: 'Sua localização',
+                      icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 10,
+                        fillColor: '#2563EB',
+                        fillOpacity: 1,
+                        strokeColor: '#FFFFFF',
+                        strokeWeight: 4,
+                      },
+                      zIndex: 1000
+                    });
+                  }
+                  
+                  // Recalcular bounds incluindo a localização do usuário e todos os marcadores
+                  const newBounds = new google.maps.LatLngBounds();
+                  
+                  // Adicionar localização do usuário
+                  newBounds.extend(new google.maps.LatLng(data.lat, data.lng));
+                  
+                  // Adicionar todos os marcadores das notas
+                  markersData.forEach(function(markerData) {
+                    newBounds.extend(new google.maps.LatLng(markerData.lat, markerData.lng));
+                  });
+                  
+                  // Ajustar o mapa para mostrar tudo com padding
+                  map.fitBounds(newBounds, {
+                    top: 50,
+                    right: 30,
+                    bottom: 200, // Espaço para a lista de notas
+                    left: 30
+                  });
+                  
+                  // Garantir zoom apropriado após ajuste
+                  setTimeout(function() {
+                    const currentZoom = map.getZoom();
+                    if (currentZoom > 14) {
+                      map.setZoom(14);
+                    } else if (currentZoom < 11) {
+                      map.setZoom(11);
+                    }
+                  }, 100);
+                }
+                
+                if (data.type === 'zoom' && map) {
+                  const currentZoom = map.getZoom();
+                  map.setZoom(currentZoom + data.delta);
+                }
+              } catch (e) {
+                console.error('Erro ao processar mensagem:', e);
+              }
+            });
+          </script>
+          <script 
+            src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAKGhpb__u15C1z7q0VAk0pVvNstgUMFS0&callback=initMap&libraries=places&v=weekly" 
+            async 
+            defer
+          ></script>
+        </body>
+      </html>
+    `;
+  };
+
   return (
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -201,124 +476,109 @@ export default function MapScreen() {
 
       {/* Map */}
       <View className="flex-1">
-        <MapView
-          ref={setMapRef}
+        {isMapLoading && (
+          <View className="absolute inset-0 items-center justify-center z-10 bg-white">
+            <ActivityIndicator size="large" color="#3B82F6" />
+            <Text className="text-gray-600 mt-3 text-sm font-medium">
+              Carregando Google Maps...
+            </Text>
+            <View className="bg-blue-100 px-4 py-2 rounded-full mt-2">
+              <Text className="text-xs font-bold text-blue-700">
+                🌍 WebView - Não é mapa nativo
+              </Text>
+            </View>
+          </View>
+        )}
+
+        <WebView
+          ref={webViewRef}
+          originWhitelist={["*"]}
+          source={{ html: generateMapHTML() }}
           style={{ flex: 1 }}
-          initialRegion={{
-            latitude: region.latitude,
-            longitude: region.longitude,
-            latitudeDelta: region.latitudeDelta,
-            longitudeDelta: region.longitudeDelta,
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
+          startInLoadingState={true}
+          scalesPageToFit={true}
+          scrollEnabled={true}
+          bounces={false}
+          allowsInlineMediaPlayback={true}
+          geolocationEnabled={true}
+          onLoadStart={() => {
+            setIsMapLoading(true);
           }}
-          showsUserLocation={true}
-          showsMyLocationButton={false}
-          showsCompass={true}
-          showsScale={true}
-        >
-          {/* Pins personalizados para as notas de serviço */}
-          {serviceNotes.map((task) => {
-            if (task.coordinates.latitude && task.coordinates.longitude) {
-              return (
-                <Marker
-                  key={task.id}
-                  coordinate={{
-                    latitude: task.coordinates.latitude,
-                    longitude: task.coordinates.longitude,
-                  }}
-                  title={task.title}
-                  description={`${task.clientName} - ${task.address}`}
-                  onPress={() => handleNotePress(task.id)}
-                >
-                  <View className="items-center">
-                    {/* Pin personalizado */}
-                    <View
-                      className={`w-12 h-12 rounded-full items-center justify-center border-3 shadow-lg ${
-                        task.status === "Concluído"
-                          ? "bg-green-500 border-green-600"
-                          : !canAccessNote(task.id)
-                          ? "bg-gray-400 border-gray-500"
-                          : "bg-blue-500 border-blue-600"
-                      }`}
-                    >
-                      <Ionicons
-                        name={
-                          task.status === "Concluído"
-                            ? "checkmark"
-                            : !canAccessNote(task.id)
-                            ? "lock-closed"
-                            : "time"
-                        }
-                        size={20}
-                        color="white"
-                      />
-                    </View>
-                    {/* Sombra do pin */}
-                    <View
-                      className={`w-3 h-3 rounded-full -mt-1 ${
-                        task.status === "Concluído"
-                          ? "bg-green-600"
-                          : !canAccessNote(task.id)
-                          ? "bg-gray-500"
-                          : "bg-blue-600"
-                      }`}
-                    />
-                    {/* Número da nota */}
-                    <View className="absolute -top-1 -right-1 w-5 h-5 bg-white rounded-full items-center justify-center border border-gray-300">
-                      <Text className="text-xs font-bold text-gray-700">
-                        {task.number.slice(-2)}
-                      </Text>
-                    </View>
-                  </View>
-                </Marker>
-              );
+          onLoadEnd={() => {
+            setIsMapLoading(false);
+
+            // Enviar localização para o WebView após carregamento
+            if (location) {
+              setTimeout(() => {
+                if (webViewRef.current) {
+                  webViewRef.current.postMessage(
+                    JSON.stringify({
+                      type: "centerMap",
+                      lat: location.coords.latitude,
+                      lng: location.coords.longitude,
+                    })
+                  );
+                }
+              }, 500);
             }
-            return null;
-          })}
-        </MapView>
+          }}
+          onError={(syntheticEvent) => {
+            const { nativeEvent } = syntheticEvent;
+            console.error("WebView error:", nativeEvent);
+            setIsMapLoading(false);
+          }}
+          onMessage={(event) => {
+            try {
+              const data = JSON.parse(event.nativeEvent.data);
+
+              if (data.type === "markerClick") {
+                handleNotePress(data.noteId);
+              } else if (data.type === "lockedNote") {
+                Alert.alert(
+                  "Ordem de Execução",
+                  "As notas devem ser executadas na ordem",
+                  [{ text: "OK" }]
+                );
+              }
+            } catch (error) {
+              console.error("Erro ao processar mensagem:", error);
+            }
+          }}
+        />
 
         {/* Map controls */}
         <View className="absolute right-4 top-4 space-y-2">
           <TouchableOpacity
-            className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg"
+            className="w-12 h-12 bg-white rounded-lg items-center justify-center shadow-lg"
             onPress={getCurrentLocation}
           >
-            <Ionicons name="locate" size={20} color="#374151" />
+            <Ionicons name="locate" size={24} color="#3B82F6" />
           </TouchableOpacity>
           <TouchableOpacity
-            className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg"
+            className="w-12 h-12 bg-white rounded-lg items-center justify-center shadow-lg"
             onPress={() => {
-              if (mapRef) {
-                const currentRegion = region;
-                mapRef.animateToRegion(
-                  {
-                    ...currentRegion,
-                    latitudeDelta: currentRegion.latitudeDelta * 0.5,
-                    longitudeDelta: currentRegion.longitudeDelta * 0.5,
-                  },
-                  500
+              if (webViewRef.current) {
+                webViewRef.current.postMessage(
+                  JSON.stringify({ type: "zoom", delta: 1 })
                 );
               }
             }}
           >
-            <Ionicons name="add" size={20} color="#374151" />
+            <Ionicons name="add" size={24} color="#374151" />
           </TouchableOpacity>
           <TouchableOpacity
-            className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg"
+            className="w-12 h-12 bg-white rounded-lg items-center justify-center shadow-lg"
             onPress={() => {
-              if (mapRef) {
-                const currentRegion = region;
-                mapRef.animateToRegion(
-                  {
-                    ...currentRegion,
-                    latitudeDelta: currentRegion.latitudeDelta * 2,
-                    longitudeDelta: currentRegion.longitudeDelta * 2,
-                  },
-                  500
+              if (webViewRef.current) {
+                webViewRef.current.postMessage(
+                  JSON.stringify({ type: "zoom", delta: -1 })
                 );
               }
             }}
           >
-            <Ionicons name="remove" size={20} color="#374151" />
+            <Ionicons name="remove" size={24} color="#374151" />
           </TouchableOpacity>
         </View>
       </View>
