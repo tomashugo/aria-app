@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
+import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Dados mockados das notas de serviço com coordenadas
 const serviceNotes = [
@@ -47,6 +49,7 @@ const serviceNotes = [
 ];
 
 export default function MapScreen() {
+  const router = useRouter();
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
@@ -57,6 +60,7 @@ export default function MapScreen() {
     latitudeDelta: 0.01,
     longitudeDelta: 0.01,
   });
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     getCurrentLocation();
@@ -111,9 +115,9 @@ export default function MapScreen() {
   };
 
   return (
-    <View className="flex-1">
+    <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="pt-12 pb-4 px-6 bg-white flex-row items-center justify-between">
+      <View className="pt-8 pb-4 px-6 bg-white flex-row items-center justify-between">
         <TouchableOpacity className="w-10 h-10 bg-black rounded-full items-center justify-center">
           <Ionicons name="arrow-back" size={20} color="white" />
         </TouchableOpacity>
@@ -167,7 +171,7 @@ export default function MapScreen() {
             <TouchableOpacity
               key={task.id}
               className="bg-gray-50 rounded-xl p-4 mb-3 border border-gray-200"
-              onPress={() => setSelectedTask(task)}
+              onPress={() => router.push(`/note/${task.id}`)}
             >
               <View className="flex-row items-start">
                 <View

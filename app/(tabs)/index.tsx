@@ -81,7 +81,7 @@ export default function HomeScreen() {
   return (
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View className="pt-16 pb-6 bg-white">
+      <View className="pt-12 pb-6 bg-white">
         <View className="flex-row items-center justify-between mb-6">
           <View className="pl-6">
             <Text className="text-2xl font-bold text-gray-900 mb-2">
@@ -174,6 +174,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               key={task.id}
               className="bg-white rounded-2xl p-5 shadow-sm mb-4"
+              onPress={() => router.push(`/note/${task.id}`)}
             >
               <View className="flex-row items-start">
                 <View
