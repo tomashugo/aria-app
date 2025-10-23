@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  AppState,
   Image,
   Modal,
   ScrollView,
@@ -134,12 +135,15 @@ export default function NoteDetailScreen() {
   });
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const signatureRef = useRef<any>(null);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [backgroundTime, setBackgroundTime] = useState<Date | null>(null);
 
   // Timer effect
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
 
     if (status === "in_progress" && startTime) {
+      setIsTimerRunning(true);
       interval = setInterval(() => {
         const now = new Date();
         const elapsed = now.getTime() - startTime.getTime();
@@ -153,6 +157,8 @@ export default function NoteDetailScreen() {
             .padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`
         );
       }, 1000);
+    } else {
+      setIsTimerRunning(false);
     }
 
     return () => {
@@ -160,7 +166,60 @@ export default function NoteDetailScreen() {
     };
   }, [status, startTime]);
 
-  // Cache form data
+  // AppState effect para persistir timer
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: string) => {
+      if (nextAppState === 'background' && isTimerRunning && startTime) {
+        // Salvar estado do timer quando app vai para background
+        setBackgroundTime(new Date());
+        saveTimerState();
+      } else if (nextAppState === 'active' && isTimerRunning && backgroundTime && startTime) {
+        // Restaurar timer quando app volta para foreground
+        const timeInBackground = new Date().getTime() - backgroundTime.getTime();
+        const newStartTime = new Date(startTime.getTime() - timeInBackground);
+        setStartTime(newStartTime);
+        setBackgroundTime(null);
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    return () => subscription?.remove();
+  }, [isTimerRunning, startTime, backgroundTime]);
+
+  // Salvar estado do timer
+  const saveTimerState = async () => {
+    if (isTimerRunning && startTime) {
+      try {
+        const timerData = {
+          isRunning: true,
+          startTime: startTime.toISOString(),
+          noteId: id,
+        };
+        await AsyncStorage.setItem(`timer_${id}`, JSON.stringify(timerData));
+      } catch (error) {
+        console.error('Erro ao salvar estado do timer:', error);
+      }
+    }
+  };
+
+  // Carregar estado do timer
+  const loadTimerState = async () => {
+    try {
+      const timerData = await AsyncStorage.getItem(`timer_${id}`);
+      if (timerData) {
+        const parsed = JSON.parse(timerData);
+        if (parsed.isRunning && parsed.noteId === id) {
+          const savedStartTime = new Date(parsed.startTime);
+          setStartTime(savedStartTime);
+          setStatus('in_progress');
+        }
+      }
+    } catch (error) {
+      console.error('Erro ao carregar estado do timer:', error);
+    }
+  };
+
+  // Cache form data e timer state
   useEffect(() => {
     const loadCachedData = async () => {
       try {
@@ -169,6 +228,9 @@ export default function NoteDetailScreen() {
         if (cached) {
           setFormData(JSON.parse(cached));
         }
+        
+        // Carregar estado do timer
+        await loadTimerState();
       } catch (error) {
         console.error("Erro ao carregar dados do cache:", error);
       }
@@ -176,6 +238,17 @@ export default function NoteDetailScreen() {
 
     loadCachedData();
   }, [id]);
+
+  // Salvar estado do timer periodicamente
+  useEffect(() => {
+    if (isTimerRunning && startTime) {
+      const interval = setInterval(() => {
+        saveTimerState();
+      }, 30000); // Salvar a cada 30 segundos
+
+      return () => clearInterval(interval);
+    }
+  }, [isTimerRunning, startTime, id]);
 
   // Save form data to cache
   const saveToCache = async (data: NoteFormData) => {
@@ -245,7 +318,11 @@ export default function NoteDetailScreen() {
     }
 
     if (newStatus === "in_progress") {
-      setStartTime(new Date());
+      const newStartTime = new Date();
+      setStartTime(newStartTime);
+      setIsTimerRunning(true);
+      // Salvar estado do timer imediatamente
+      setTimeout(() => saveTimerState(), 100);
     }
 
     if (newStatus === "completed") {
@@ -256,6 +333,9 @@ export default function NoteDetailScreen() {
         );
         return;
       }
+      // Limpar estado do timer quando finalizar
+      setIsTimerRunning(false);
+      AsyncStorage.removeItem(`timer_${id}`);
     }
 
     setStatus(newStatus);
@@ -638,7 +718,7 @@ export default function NoteDetailScreen() {
               <Text className="text-sm font-medium text-gray-700 mb-2">
                 Assinatura do Cliente
               </Text>
-              
+
               {formData.clientSignature ? (
                 <View className="bg-white rounded-xl p-4 border border-gray-200">
                   <View className="flex-row items-center justify-between mb-3">
@@ -653,19 +733,25 @@ export default function NoteDetailScreen() {
                     </TouchableOpacity>
                   </View>
                   <View className="bg-gray-50 rounded-lg p-3 items-center">
-                    <Ionicons name="checkmark-circle" size={32} color="#10B981" />
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={32}
+                      color="#10B981"
+                    />
                     <Text className="text-sm text-gray-600 mt-1">
                       Assinatura digital capturada
                     </Text>
                   </View>
                 </View>
               ) : (
-                <TouchableOpacity 
+                <TouchableOpacity
                   onPress={openSignatureModal}
                   className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center"
                 >
                   <Ionicons name="create" size={24} color="#9CA3AF" />
-                  <Text className="text-gray-500 mt-2">Capturar assinatura</Text>
+                  <Text className="text-gray-500 mt-2">
+                    Capturar assinatura
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
