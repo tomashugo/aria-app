@@ -169,20 +169,29 @@ export default function NoteDetailScreen() {
   // AppState effect para persistir timer
   useEffect(() => {
     const handleAppStateChange = (nextAppState: string) => {
-      if (nextAppState === 'background' && isTimerRunning && startTime) {
+      if (nextAppState === "background" && isTimerRunning && startTime) {
         // Salvar estado do timer quando app vai para background
         setBackgroundTime(new Date());
         saveTimerState();
-      } else if (nextAppState === 'active' && isTimerRunning && backgroundTime && startTime) {
+      } else if (
+        nextAppState === "active" &&
+        isTimerRunning &&
+        backgroundTime &&
+        startTime
+      ) {
         // Restaurar timer quando app volta para foreground
-        const timeInBackground = new Date().getTime() - backgroundTime.getTime();
+        const timeInBackground =
+          new Date().getTime() - backgroundTime.getTime();
         const newStartTime = new Date(startTime.getTime() - timeInBackground);
         setStartTime(newStartTime);
         setBackgroundTime(null);
       }
     };
 
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
     return () => subscription?.remove();
   }, [isTimerRunning, startTime, backgroundTime]);
 
@@ -197,7 +206,7 @@ export default function NoteDetailScreen() {
         };
         await AsyncStorage.setItem(`timer_${id}`, JSON.stringify(timerData));
       } catch (error) {
-        console.error('Erro ao salvar estado do timer:', error);
+        console.error("Erro ao salvar estado do timer:", error);
       }
     }
   };
@@ -211,11 +220,11 @@ export default function NoteDetailScreen() {
         if (parsed.isRunning && parsed.noteId === id) {
           const savedStartTime = new Date(parsed.startTime);
           setStartTime(savedStartTime);
-          setStatus('in_progress');
+          setStatus("in_progress");
         }
       }
     } catch (error) {
-      console.error('Erro ao carregar estado do timer:', error);
+      console.error("Erro ao carregar estado do timer:", error);
     }
   };
 
@@ -228,7 +237,7 @@ export default function NoteDetailScreen() {
         if (cached) {
           setFormData(JSON.parse(cached));
         }
-        
+
         // Carregar estado do timer
         await loadTimerState();
       } catch (error) {
