@@ -10,7 +10,23 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Configure environment variables
+
+   Create a `.env` file in the root directory based on `.env.example`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Then edit `.env` and add your Google Maps API Key:
+
+   ```
+   EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=your_actual_api_key_here
+   ```
+
+   You can obtain a Google Maps API Key at: https://console.cloud.google.com/apis/credentials
+
+3. Start the app
 
    ```bash
    npx expo start

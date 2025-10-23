@@ -570,7 +570,7 @@ export default function NoteDetailScreen() {
             };
           </script>
           <script 
-            src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAKGhpb__u15C1z7q0VAk0pVvNstgUMFS0&callback=initMap&libraries=places&v=weekly" 
+            src="https://maps.googleapis.com/maps/api/js?key=${process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY}&callback=initMap&libraries=places&v=weekly" 
             async 
             defer
           ></script>
