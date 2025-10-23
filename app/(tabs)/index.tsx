@@ -1,7 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Alert, Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Dados das notas de serviço baseados na API
@@ -126,14 +133,14 @@ export default function HomeScreen() {
   };
 
   const canAccessNote = (noteId: string) => {
-    const noteIndex = serviceNotes.findIndex(note => note.id === noteId);
-    
+    const noteIndex = serviceNotes.findIndex((note) => note.id === noteId);
+
     // Se a nota não existe, não pode acessar
     if (noteIndex === -1) return false;
-    
+
     // Se é a primeira nota, sempre pode acessar
     if (noteIndex === 0) return true;
-    
+
     // Verifica se a nota anterior foi concluída
     const previousNote = serviceNotes[noteIndex - 1];
     return previousNote.status === "Concluído";

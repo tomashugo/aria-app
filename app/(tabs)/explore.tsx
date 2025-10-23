@@ -89,10 +89,10 @@ export default function MapScreen() {
   );
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [region, setRegion] = useState({
-    latitude: -23.5505,
-    longitude: -46.6333,
-    latitudeDelta: 0.01,
-    longitudeDelta: 0.01,
+    latitude: -22.97276378,
+    longitude: -43.3974463,
+    latitudeDelta: 0.05,
+    longitudeDelta: 0.05,
   });
   const insets = useSafeAreaInsets();
 
@@ -113,12 +113,13 @@ export default function MapScreen() {
 
       const currentLocation = await Location.getCurrentPositionAsync({});
       setLocation(currentLocation);
-      setRegion({
+      const newRegion = {
         latitude: currentLocation.coords.latitude,
         longitude: currentLocation.coords.longitude,
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
-      });
+        latitudeDelta: 0.05,
+        longitudeDelta: 0.05,
+      };
+      setRegion(newRegion);
     } catch (error) {
       console.error("Erro ao obter localização:", error);
     }
@@ -148,14 +149,14 @@ export default function MapScreen() {
   };
 
   const canAccessNote = (noteId: string) => {
-    const noteIndex = serviceNotes.findIndex(note => note.id === noteId);
-    
+    const noteIndex = serviceNotes.findIndex((note) => note.id === noteId);
+
     // Se a nota não existe, não pode acessar
     if (noteIndex === -1) return false;
-    
+
     // Se é a primeira nota, sempre pode acessar
     if (noteIndex === 0) return true;
-    
+
     // Verifica se a nota anterior foi concluída
     const previousNote = serviceNotes[noteIndex - 1];
     return previousNote.status === "Concluído";
@@ -188,16 +189,66 @@ export default function MapScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Map Placeholder */}
+      {/* Map */}
       <View className="flex-1 bg-gray-100">
         <View className="flex-1 bg-gray-200 items-center justify-center">
           <Ionicons name="map" size={80} color="#9CA3AF" />
           <Text className="text-gray-500 text-lg font-medium mt-4">
-            Mapa em Desenvolvimento
+            Mapa Interativo
           </Text>
           <Text className="text-gray-400 text-sm mt-2 text-center px-8">
-            A funcionalidade de mapa será implementada em breve
+            Visualize as notas de serviço no mapa
           </Text>
+          
+          {/* Lista de notas com coordenadas */}
+          <View className="mt-6 w-full px-4">
+            {serviceNotes
+              .filter(task => task.coordinates.latitude && task.coordinates.longitude)
+              .map((task) => (
+                <TouchableOpacity
+                  key={task.id}
+                  className={`mb-3 p-3 rounded-lg border ${
+                    task.status === "Concluído"
+                      ? "bg-green-50 border-green-200"
+                      : !canAccessNote(task.id)
+                      ? "bg-gray-100 border-gray-300 opacity-60"
+                      : "bg-blue-50 border-blue-200"
+                  }`}
+                  onPress={() => handleNotePress(task.id)}
+                >
+                  <View className="flex-row items-center">
+                    <View
+                      className={`w-6 h-6 rounded-full items-center justify-center mr-3 ${
+                        task.status === "Concluído"
+                          ? "bg-green-500"
+                          : !canAccessNote(task.id)
+                          ? "bg-gray-400"
+                          : "bg-blue-500"
+                      }`}
+                    >
+                      <Ionicons
+                        name={
+                          task.status === "Concluído"
+                            ? "checkmark"
+                            : !canAccessNote(task.id)
+                            ? "lock-closed"
+                            : "time"
+                        }
+                        size={14}
+                        color="white"
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="font-semibold text-gray-900">{task.title}</Text>
+                      <Text className="text-xs text-gray-500">{task.clientName}</Text>
+                      <Text className="text-xs text-gray-400">
+                        {task.coordinates.latitude?.toFixed(4)}, {task.coordinates.longitude?.toFixed(4)}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+          </View>
         </View>
 
         {/* Map controls */}
@@ -207,12 +258,6 @@ export default function MapScreen() {
             onPress={getCurrentLocation}
           >
             <Ionicons name="locate" size={20} color="#374151" />
-          </TouchableOpacity>
-          <TouchableOpacity className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg">
-            <Ionicons name="add" size={20} color="#374151" />
-          </TouchableOpacity>
-          <TouchableOpacity className="w-10 h-10 bg-white rounded-lg items-center justify-center shadow-lg">
-            <Ionicons name="remove" size={20} color="#374151" />
           </TouchableOpacity>
         </View>
       </View>
