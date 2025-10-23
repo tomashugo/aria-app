@@ -27,7 +27,6 @@ export default function RootLayout() {
             name="note-detail/[id]"
             options={{
               headerShown: false,
-              statusBarHidden: true,
             }}
           />
           <Stack.Screen
