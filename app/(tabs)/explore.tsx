@@ -185,7 +185,10 @@ export default function MapScreen() {
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="pt-8 pb-4 px-6 bg-white flex-row items-center justify-between">
-        <TouchableOpacity className="w-10 h-10 bg-black rounded-full items-center justify-center">
+        <TouchableOpacity 
+          onPress={() => router.push("/(tabs)")}
+          className="w-10 h-10 bg-black rounded-full items-center justify-center"
+        >
           <Ionicons name="arrow-back" size={20} color="white" />
         </TouchableOpacity>
         <Text className="text-lg font-semibold text-gray-900">
