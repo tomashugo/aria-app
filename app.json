@@ -12,7 +12,8 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Este app precisa acessar sua localização para mostrar as notas de serviço no mapa.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Este app precisa acessar sua localização para mostrar as notas de serviço no mapa."
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Este app precisa acessar sua localização para mostrar as notas de serviço no mapa.",
+        "UIViewControllerBasedStatusBarAppearance": true
       }
     },
     "android": {
