@@ -11,7 +11,8 @@ const serviceNotes = [
     id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
     number: "1402429533",
     title: "VERIFICAÇÃO SMLC",
-    address: "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
+    address:
+      "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
     installation: "420466369",
     clientName: "CITTA TELECOM LTDA",
     time: "09:00",
@@ -225,19 +226,14 @@ export default function MapScreen() {
                   <Text className="text-xs text-gray-500 mb-2">
                     Cliente: {task.clientName}
                   </Text>
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center flex-1">
-                      <Ionicons name="location" size={14} color="#6B7280" />
-                      <Text className="text-xs text-gray-500 ml-1 flex-1" numberOfLines={1}>
-                        {task.address}
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center ml-4">
-                      <Ionicons name="time" size={14} color="#6B7280" />
-                      <Text className="text-xs text-gray-500 ml-1">
-                        {task.time}
-                      </Text>
-                    </View>
+                  <View className="flex-row items-center">
+                    <Ionicons name="location" size={14} color="#6B7280" />
+                    <Text
+                      className="text-xs text-gray-500 ml-1 flex-1"
+                      numberOfLines={1}
+                    >
+                      {task.address}
+                    </Text>
                   </View>
                   <View className="flex-row items-center mt-2">
                     <View

@@ -18,7 +18,8 @@ const serviceNotes = [
     id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
     number: "1402429533",
     title: "VERIFICAÇÃO SMLC",
-    address: "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
+    address:
+      "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
     installation: "420466369",
     clientName: "CITTA TELECOM LTDA",
     time: "09:00",
@@ -107,9 +108,7 @@ export default function NoteDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [note, setNote] = useState(
-    serviceNotes.find((n) => n.id === id)
-  );
+  const [note, setNote] = useState(serviceNotes.find((n) => n.id === id));
   const [status, setStatus] = useState<NoteStatus>(
     (note?.status as NoteStatus) || "not_started"
   );
@@ -302,17 +301,14 @@ export default function NoteDetailScreen() {
                 <Text className="font-medium">Cliente:</Text> {note.clientName}
               </Text>
               <Text className="text-sm text-gray-500 mb-3">
-                <Text className="font-medium">Instalação:</Text> {note.installation}
+                <Text className="font-medium">Instalação:</Text>{" "}
+                {note.installation}
               </Text>
               <View className="flex-row items-center mb-2">
                 <Ionicons name="location" size={16} color="#6B7280" />
                 <Text className="text-sm text-gray-500 ml-2 flex-1">
                   {note.address}
                 </Text>
-              </View>
-              <View className="flex-row items-center">
-                <Ionicons name="time" size={16} color="#6B7280" />
-                <Text className="text-sm text-gray-500 ml-2">{note.time}</Text>
               </View>
             </View>
           </View>

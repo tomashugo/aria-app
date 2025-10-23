@@ -258,22 +258,14 @@ export default function HomeScreen() {
                   <Text className="text-xs text-gray-500 mb-3">
                     Cliente: {task.clientName}
                   </Text>
-                  <View className="flex-row items-center justify-between mb-3">
-                    <View className="flex-row items-center flex-1">
-                      <Ionicons name="location" size={14} color="#6B7280" />
-                      <Text
-                        className="text-xs text-gray-500 ml-2 flex-1"
-                        numberOfLines={1}
-                      >
-                        {task.address}
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center ml-4">
-                      <Ionicons name="time" size={14} color="#6B7280" />
-                      <Text className="text-xs text-gray-500 ml-2">
-                        {task.time}
-                      </Text>
-                    </View>
+                  <View className="flex-row items-center mb-3">
+                    <Ionicons name="location" size={14} color="#6B7280" />
+                    <Text
+                      className="text-xs text-gray-500 ml-2 flex-1"
+                      numberOfLines={1}
+                    >
+                      {task.address}
+                    </Text>
                   </View>
                 </View>
               </View>
