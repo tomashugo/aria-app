@@ -10,7 +10,8 @@ const serviceNotes = [
     id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
     number: "1402429533",
     title: "VERIFICAÇÃO SMLC",
-    address: "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
+    address:
+      "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
     installation: "420466369",
     clientName: "CITTA TELECOM LTDA",
     time: "09:00",
@@ -260,7 +261,10 @@ export default function HomeScreen() {
                   <View className="flex-row items-center justify-between mb-3">
                     <View className="flex-row items-center flex-1">
                       <Ionicons name="location" size={14} color="#6B7280" />
-                      <Text className="text-xs text-gray-500 ml-2 flex-1" numberOfLines={1}>
+                      <Text
+                        className="text-xs text-gray-500 ml-2 flex-1"
+                        numberOfLines={1}
+                      >
                         {task.address}
                       </Text>
                     </View>
@@ -279,7 +283,12 @@ export default function HomeScreen() {
                         )}`}
                       />
                       <Text className="text-xs text-gray-500">
-                        Prioridade {task.priority >= 60 ? "Alta" : task.priority >= 30 ? "Média" : "Baixa"}
+                        Prioridade{" "}
+                        {task.priority >= 60
+                          ? "Alta"
+                          : task.priority >= 30
+                          ? "Média"
+                          : "Baixa"}
                       </Text>
                     </View>
                     {task.estimatedCost && (

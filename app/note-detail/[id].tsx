@@ -12,45 +12,82 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Dados mockados das notas de serviço
+// Dados das notas de serviço baseados na API
 const serviceNotes = [
   {
-    id: 1,
-    title: "Instalação de tomadas na sala",
-    address: "Rua das Flores, 123 - Centro",
+    id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
+    number: "1402429533",
+    title: "VERIFICAÇÃO SMLC",
+    address: "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
+    installation: "420466369",
+    clientName: "CITTA TELECOM LTDA",
     time: "09:00",
     status: "not_started",
-    priority: "high",
-    description: "Instalar 3 tomadas na parede da sala de estar",
+    priority: 60,
+    estimatedTime: 40,
+    estimatedCost: null,
+    description: "Verificação SMLC - Sistema de Medição de Leitura de Consumo",
+    createdAt: "2025-10-21T01:48:51.321Z",
     coordinates: {
-      latitude: -23.5505,
-      longitude: -46.6333,
+      latitude: -22.97276378,
+      longitude: -43.3974463,
     },
   },
   {
-    id: 2,
-    title: "Manutenção do quadro elétrico",
-    address: "Av. Principal, 456 - Bairro Novo",
+    id: "1b418355-2c17-47be-a125-bcdc22c6755e",
+    number: "1404507294",
+    title: "RELIGA",
+    address: "R NOVA 61, FAVELA ITARARE, RIO DE JANEIRO",
+    installation: "412185740",
+    clientName: "JAMIL VIEIRA DE OLIVEIRA",
     time: "14:00",
     status: "not_started",
-    priority: "medium",
-    description: "Verificar e ajustar disjuntores do quadro principal",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: "120",
+    description: "Religação de energia elétrica",
+    createdAt: "2025-10-21T01:48:51.344Z",
     coordinates: {
-      latitude: -23.5515,
-      longitude: -46.6343,
+      latitude: -22.86024512,
+      longitude: -43.26898816,
     },
   },
   {
-    id: 3,
-    title: "Troca de lâmpadas LED",
-    address: "Rua da Luz, 789 - Jardim",
+    id: "ff0871a5-a897-4d70-b799-fa64d739cb48",
+    number: "1400782929",
+    title: "OUVIDORIA",
+    address: "R ITAPECERICA 1SN FD, REALENGO, RIO DE JANEIRO",
+    installation: "411445485",
+    clientName: "RAQUEL MENDES MARTINS",
     time: "16:30",
-    status: "completed",
-    priority: "low",
-    description: "Substituir 5 lâmpadas fluorescentes por LED",
+    status: "not_started",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: "120",
+    description: "Atendimento via ouvidoria",
+    createdAt: "2025-10-21T01:48:51.364Z",
     coordinates: {
-      latitude: -23.5525,
-      longitude: -46.6353,
+      latitude: null,
+      longitude: null,
+    },
+  },
+  {
+    id: "22e1dfd5-e5f2-490e-a633-8dd2c3332df0",
+    number: "1404081105",
+    title: "PROCESSO JUD",
+    address: "R MIRANGA 477A CA 3, REALENGO, RIO DE JANEIRO",
+    installation: "414271031",
+    clientName: "ALEXANDRE DA SILVA MOURA",
+    time: "11:00",
+    status: "not_started",
+    priority: 0,
+    estimatedTime: 40,
+    estimatedCost: null,
+    description: "Processo judicial",
+    createdAt: "2025-10-21T01:48:51.385Z",
+    coordinates: {
+      latitude: null,
+      longitude: null,
     },
   },
 ];
@@ -71,7 +108,7 @@ export default function NoteDetailScreen() {
   const insets = useSafeAreaInsets();
 
   const [note, setNote] = useState(
-    serviceNotes.find((n) => n.id === parseInt(id as string))
+    serviceNotes.find((n) => n.id === id)
   );
   const [status, setStatus] = useState<NoteStatus>(
     (note?.status as NoteStatus) || "not_started"
@@ -173,16 +210,13 @@ export default function NoteDetailScreen() {
     }
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "bg-red-500";
-      case "medium":
-        return "bg-yellow-500";
-      case "low":
-        return "bg-green-500";
-      default:
-        return "bg-gray-500";
+  const getPriorityColor = (priority: number) => {
+    if (priority >= 60) {
+      return "bg-red-500"; // Alta prioridade
+    } else if (priority >= 30) {
+      return "bg-yellow-500"; // Média prioridade
+    } else {
+      return "bg-green-500"; // Baixa prioridade
     }
   };
 
@@ -255,19 +289,37 @@ export default function NoteDetailScreen() {
         <View className="bg-white mx-6 mt-6 rounded-2xl p-6 shadow-sm">
           <View className="flex-row items-start justify-between mb-4">
             <View className="flex-1">
-              <Text className="text-xl font-bold text-gray-900 mb-2">
-                {note.title}
-              </Text>
+              <View className="flex-row items-start justify-between mb-2">
+                <Text className="text-xl font-bold text-gray-900 flex-1">
+                  {note.title}
+                </Text>
+                <Text className="text-sm text-gray-500 ml-2">
+                  #{note.number}
+                </Text>
+              </View>
               <Text className="text-gray-600 mb-3">{note.description}</Text>
+              <Text className="text-sm text-gray-500 mb-3">
+                <Text className="font-medium">Cliente:</Text> {note.clientName}
+              </Text>
+              <Text className="text-sm text-gray-500 mb-3">
+                <Text className="font-medium">Instalação:</Text> {note.installation}
+              </Text>
               <View className="flex-row items-center mb-2">
                 <Ionicons name="location" size={16} color="#6B7280" />
-                <Text className="text-sm text-gray-500 ml-2">
+                <Text className="text-sm text-gray-500 ml-2 flex-1">
                   {note.address}
                 </Text>
               </View>
-              <View className="flex-row items-center">
-                <Ionicons name="time" size={16} color="#6B7280" />
-                <Text className="text-sm text-gray-500 ml-2">{note.time}</Text>
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center">
+                  <Ionicons name="time" size={16} color="#6B7280" />
+                  <Text className="text-sm text-gray-500 ml-2">{note.time}</Text>
+                </View>
+                {note.estimatedCost && (
+                  <Text className="text-sm text-green-600 font-medium">
+                    R$ {note.estimatedCost}
+                  </Text>
+                )}
               </View>
             </View>
             <View className="items-end">
@@ -276,8 +328,8 @@ export default function NoteDetailScreen() {
                   note.priority
                 )}`}
               />
-              <Text className="text-xs text-gray-500 capitalize">
-                {note.priority}
+              <Text className="text-xs text-gray-500">
+                Prioridade {note.priority >= 60 ? "Alta" : note.priority >= 30 ? "Média" : "Baixa"}
               </Text>
             </View>
           </View>
