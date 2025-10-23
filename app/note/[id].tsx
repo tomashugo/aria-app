@@ -1,5 +1,5 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -124,7 +124,7 @@ export default function NoteDetailScreen() {
         console.error("Erro ao carregar dados do cache:", error);
       }
     };
-    
+
     loadCachedData();
   }, [id]);
 
@@ -311,7 +311,7 @@ export default function NoteDetailScreen() {
               <TouchableOpacity
                 onPress={() => handleStatusChange("in_progress")}
                 disabled={!canChangeStatus("in_progress")}
-                className={`flex-1 py-3 px-4 rounded-xl ${
+                className={`flex-1 py-3 mr-3 px-4 rounded-xl ${
                   canChangeStatus("in_progress")
                     ? "bg-yellow-500"
                     : "bg-gray-300"
@@ -331,7 +331,7 @@ export default function NoteDetailScreen() {
               <TouchableOpacity
                 onPress={() => handleStatusChange("completed")}
                 disabled={!canChangeStatus("completed")}
-                className={`flex-1 py-3 px-4 rounded-xl ${
+                className={`flex-1 ml-3 py-3 px-4 rounded-xl ${
                   canChangeStatus("completed") ? "bg-green-500" : "bg-gray-300"
                 }`}
               >
@@ -430,6 +430,9 @@ export default function NoteDetailScreen() {
           </View>
         )}
       </ScrollView>
+      
+      {/* Bottom spacing */}
+      <View style={{ height: insets.bottom + 20 }} />
     </View>
   );
 }
