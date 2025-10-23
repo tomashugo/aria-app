@@ -230,7 +230,7 @@ export default function NoteDetailScreen() {
   }
 
   return (
-    <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-gray-50">
       {/* Header */}
       <View className="bg-white px-6 py-4 flex-row items-center justify-between border-b border-gray-200">
         <TouchableOpacity
@@ -431,8 +431,8 @@ export default function NoteDetailScreen() {
         )}
       </ScrollView>
 
-        {/* Bottom spacing */}
-        <View style={{ height: insets.bottom + 20 }} />
+      {/* Bottom spacing */}
+      <View style={{ height: insets.bottom + 20 }} />
     </View>
   );
 }
