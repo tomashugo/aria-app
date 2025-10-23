@@ -171,7 +171,7 @@ export default function MapScreen() {
             <TouchableOpacity
               key={task.id}
               className="bg-gray-50 rounded-xl p-4 mb-3 border border-gray-200"
-              onPress={() => router.push(`/note/${task.id}`)}
+              onPress={() => router.push(`/note-detail/${task.id}`)}
             >
               <View className="flex-row items-start">
                 <View

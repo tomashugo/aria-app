@@ -430,9 +430,9 @@ export default function NoteDetailScreen() {
           </View>
         )}
       </ScrollView>
-      
-      {/* Bottom spacing */}
-      <View style={{ height: insets.bottom + 20 }} />
+
+        {/* Bottom spacing */}
+        <View style={{ height: insets.bottom + 20 }} />
     </View>
   );
 }

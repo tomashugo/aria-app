@@ -174,7 +174,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               key={task.id}
               className="bg-white rounded-2xl p-5 shadow-sm mb-4"
-              onPress={() => router.push(`/note/${task.id}`)}
+              onPress={() => router.push(`/note-detail/${task.id}`)}
             >
               <View className="flex-row items-start">
                 <View
