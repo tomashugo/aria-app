@@ -16,7 +16,7 @@ const serviceNotes = [
   {
     id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
     number: "1402429533",
-    title: "VERIFICAÇÃO SMLC",
+    title: "INSTALAÇÃO DE IP",
     address:
       "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
     installation: "420466369",
@@ -26,7 +26,7 @@ const serviceNotes = [
     priority: 60,
     estimatedTime: 40,
     estimatedCost: null,
-    description: "Verificação SMLC - Sistema de Medição de Leitura de Consumo",
+    description: "Instalação de Iluminação Pública",
     createdAt: "2025-10-21T01:48:51.321Z",
     coordinates: {
       latitude: -22.97276378,
@@ -36,7 +36,7 @@ const serviceNotes = [
   {
     id: "1b418355-2c17-47be-a125-bcdc22c6755e",
     number: "1404507294",
-    title: "RELIGA",
+    title: "MANUTENÇÃO DE IP",
     address: "R NOVA 61, FAVELA ITARARE, RIO DE JANEIRO",
     installation: "412185740",
     clientName: "JAMIL VIEIRA DE OLIVEIRA",
@@ -45,7 +45,7 @@ const serviceNotes = [
     priority: 0,
     estimatedTime: 40,
     estimatedCost: "120",
-    description: "Religação de energia elétrica",
+    description: "Manutenção de Iluminação Pública",
     createdAt: "2025-10-21T01:48:51.344Z",
     coordinates: {
       latitude: -22.86024512,
@@ -55,7 +55,7 @@ const serviceNotes = [
   {
     id: "ff0871a5-a897-4d70-b799-fa64d739cb48",
     number: "1400782929",
-    title: "OUVIDORIA",
+    title: "REMOÇÃO DE IP",
     address: "R ITAPECERICA 1SN FD, REALENGO, RIO DE JANEIRO",
     installation: "411445485",
     clientName: "RAQUEL MENDES MARTINS",
@@ -64,7 +64,7 @@ const serviceNotes = [
     priority: 0,
     estimatedTime: 40,
     estimatedCost: "120",
-    description: "Atendimento via ouvidoria",
+    description: "Remoção de Iluminação Pública",
     createdAt: "2025-10-21T01:48:51.364Z",
     coordinates: {
       latitude: null,
@@ -74,7 +74,7 @@ const serviceNotes = [
   {
     id: "22e1dfd5-e5f2-490e-a633-8dd2c3332df0",
     number: "1404081105",
-    title: "PROCESSO JUD",
+    title: "MANUTENÇÃO DE REATORES",
     address: "R MIRANGA 477A CA 3, REALENGO, RIO DE JANEIRO",
     installation: "414271031",
     clientName: "ALEXANDRE DA SILVA MOURA",
@@ -83,7 +83,7 @@ const serviceNotes = [
     priority: 0,
     estimatedTime: 40,
     estimatedCost: null,
-    description: "Processo judicial",
+    description: "Manutenção de Reatores",
     createdAt: "2025-10-21T01:48:51.385Z",
     coordinates: {
       latitude: null,
@@ -170,7 +170,10 @@ export default function HomeScreen() {
             <Text className="text-gray-600">Bem-vindo de volta!</Text>
           </View>
           <View className="flex-row items-center space-x-2 -mr-2">
-            <TouchableOpacity className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center relative">
+            <TouchableOpacity 
+              onPress={() => router.push("/notifications")}
+              className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center relative"
+            >
               <Ionicons name="notifications" size={20} color="#374151" />
               <View className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full" />
             </TouchableOpacity>

@@ -30,6 +30,12 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="notifications"
+            options={{
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
             name="modal"
             options={{ presentation: "modal", title: "Modal" }}
           />
