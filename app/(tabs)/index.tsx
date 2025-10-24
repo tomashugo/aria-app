@@ -140,11 +140,12 @@ export default function HomeScreen() {
     // Se é a primeira nota, sempre pode acessar
     if (noteIndex === 0) return true;
 
-    // Verifica se a nota anterior foi concluída
+    // Verifica se a nota anterior foi concluída ou não inspecionada
     const previousNote = serviceNotes[noteIndex - 1];
     return (
       previousNote.status === "Concluído" ||
-      previousNote.status === "Finalizado"
+      previousNote.status === "Finalizado" ||
+      previousNote.status === "Não Inspecionado"
     );
   };
 
@@ -303,6 +304,8 @@ export default function HomeScreen() {
                 className={`rounded-2xl p-5 shadow-sm mb-4 ${
                   task.status === "Concluído" || task.status === "Finalizado"
                     ? "bg-green-50 border border-green-200"
+                    : task.status === "Não Inspecionado"
+                    ? "bg-orange-50 border border-orange-200"
                     : !canAccessNote(task.id)
                     ? "bg-gray-100 border border-gray-300 opacity-60"
                     : "bg-white"
@@ -315,6 +318,8 @@ export default function HomeScreen() {
                       task.status === "Concluído" ||
                       task.status === "Finalizado"
                         ? "bg-green-500 border-green-500"
+                        : task.status === "Não Inspecionado"
+                        ? "bg-orange-500 border-orange-500"
                         : task.status === "Em Andamento"
                         ? "bg-blue-500 border-blue-500"
                         : "border-gray-300"
@@ -323,6 +328,9 @@ export default function HomeScreen() {
                     {(task.status === "Concluído" ||
                       task.status === "Finalizado") && (
                       <Ionicons name="checkmark" size={14} color="white" />
+                    )}
+                    {task.status === "Não Inspecionado" && (
+                      <Ionicons name="close" size={14} color="white" />
                     )}
                     {task.status === "Em Andamento" && (
                       <Ionicons name="play" size={14} color="white" />
@@ -341,6 +349,8 @@ export default function HomeScreen() {
                           task.status === "Concluído" ||
                           task.status === "Finalizado"
                             ? "text-green-800"
+                            : task.status === "Não Inspecionado"
+                            ? "text-orange-800"
                             : "text-gray-900"
                         }`}
                       >
@@ -351,6 +361,8 @@ export default function HomeScreen() {
                           task.status === "Concluído" ||
                           task.status === "Finalizado"
                             ? "text-green-600"
+                            : task.status === "Não Inspecionado"
+                            ? "text-orange-600"
                             : "text-gray-500"
                         }`}
                       >
@@ -362,6 +374,8 @@ export default function HomeScreen() {
                         task.status === "Concluído" ||
                         task.status === "Finalizado"
                           ? "text-green-700"
+                          : task.status === "Não Inspecionado"
+                          ? "text-orange-700"
                           : "text-gray-600"
                       }`}
                     >
@@ -372,6 +386,8 @@ export default function HomeScreen() {
                         task.status === "Concluído" ||
                         task.status === "Finalizado"
                           ? "text-green-600"
+                          : task.status === "Não Inspecionado"
+                          ? "text-orange-600"
                           : "text-gray-500"
                       }`}
                     >
@@ -385,6 +401,8 @@ export default function HomeScreen() {
                           task.status === "Concluído" ||
                           task.status === "Finalizado"
                             ? "#059669"
+                            : task.status === "Não Inspecionado"
+                            ? "#EA580C"
                             : "#6B7280"
                         }
                       />
@@ -393,6 +411,8 @@ export default function HomeScreen() {
                           task.status === "Concluído" ||
                           task.status === "Finalizado"
                             ? "text-green-600"
+                            : task.status === "Não Inspecionado"
+                            ? "text-orange-600"
                             : "text-gray-500"
                         }`}
                         numberOfLines={1}

@@ -260,7 +260,7 @@ export const bdiService = {
       const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
 
       const response = await fetch(`${API_BASE_URL}/app/ni-order`, {
-        method: "POST",
+        method: "PUT",
         headers: {
           ...DEFAULT_HEADERS,
           Authorization: `Bearer ${accessToken}`,

@@ -158,11 +158,12 @@ export default function MapScreen() {
     // Se é a primeira nota, sempre pode acessar
     if (noteIndex === 0) return true;
 
-    // Verifica se a nota anterior foi concluída
+    // Verifica se a nota anterior foi concluída ou não inspecionada
     const previousNote = serviceNotes[noteIndex - 1];
     return (
       previousNote.status === "Concluído" ||
-      previousNote.status === "Finalizado"
+      previousNote.status === "Finalizado" ||
+      previousNote.status === "Não Inspecionado"
     );
   };
 

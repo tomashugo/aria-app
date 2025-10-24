@@ -460,7 +460,7 @@ export default function NoteDetailScreen() {
         },
         {
           text: "Confirmar",
-          onPress: async (observation) => {
+          onPress: async (observation?: string) => {
             if (!observation || !observation.trim()) {
               Alert.alert("Erro", "É necessário informar o motivo");
               return;
@@ -479,11 +479,20 @@ export default function NoteDetailScreen() {
 
               await bdiService.notInspectedOrder(user.accessToken, payload);
 
-              // Try to reload the BDI list to get updated data
+              // Update the order status locally instead of reloading everything
               try {
-                await loadBdiOrders();
-              } catch (reloadError) {
-                // Continue without updating data
+                const updatedOrder = await bdiService.loadOrder(
+                  user.accessToken,
+                  id as string
+                );
+                await updateOrder(id as string, updatedOrder);
+              } catch (loadOrderError) {
+                // Fallback: reload the entire BDI list to get updated data
+                try {
+                  await loadBdiOrders();
+                } catch (reloadError) {
+                  // Continue without updating data
+                }
               }
 
               // Clear cache
