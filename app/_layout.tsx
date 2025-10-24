@@ -13,6 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import "./globals.css";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { BdiProvider } from "@/contexts/BdiContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
 export const unstable_settings = {
@@ -90,7 +91,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <RootLayoutNav />
+        <BdiProvider>
+          <RootLayoutNav />
+        </BdiProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

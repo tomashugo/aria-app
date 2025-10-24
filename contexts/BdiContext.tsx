@@ -1,0 +1,107 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, {
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { bdiService, Order } from "../services/bdi-service";
+import { useAuth } from "./AuthContext";
+
+interface BdiContextData {
+  orders: Order[];
+  isLoading: boolean;
+  error: string | null;
+  loadBdiOrders: () => Promise<void>;
+  refreshBdiOrders: () => Promise<void>;
+}
+
+const BdiContext = createContext<BdiContextData>({} as BdiContextData);
+
+const BDI_STORAGE_KEY = "@aria:bdi_orders";
+
+interface BdiProviderProps {
+  children: ReactNode;
+}
+
+export function BdiProvider({ children }: BdiProviderProps) {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { user, isAuthenticated } = useAuth();
+
+  // Carregar dados do BDI do storage ao inicializar
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      loadStoredBdiOrders();
+    }
+  }, [isAuthenticated, user]);
+
+  async function loadStoredBdiOrders() {
+    try {
+      setIsLoading(true);
+      const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+
+      if (storedOrders) {
+        const parsedOrders: Order[] = JSON.parse(storedOrders);
+        setOrders(parsedOrders);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar BDI do storage:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function loadBdiOrders() {
+    if (!user?.accessToken) {
+      setError("Usuário não autenticado");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const bdiOrders = await bdiService.loadBdi(user.accessToken);
+      setOrders(bdiOrders);
+
+      // Salvar no storage
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
+    } catch (error) {
+      console.error("Erro ao carregar BDI:", error);
+      setError(error instanceof Error ? error.message : "Erro ao carregar BDI");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function refreshBdiOrders() {
+    await loadBdiOrders();
+  }
+
+  return (
+    <BdiContext.Provider
+      value={{
+        orders,
+        isLoading,
+        error,
+        loadBdiOrders,
+        refreshBdiOrders,
+      }}
+    >
+      {children}
+    </BdiContext.Provider>
+  );
+}
+
+export function useBdi() {
+  const context = useContext(BdiContext);
+
+  if (!context) {
+    throw new Error("useBdi must be used within a BdiProvider");
+  }
+
+  return context;
+}

@@ -20,87 +20,28 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBdi } from "../../contexts/BdiContext";
 
-// Dados das notas de serviço baseados na API
-const serviceNotes = [
-  {
-    id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
-    number: "1402429533",
-    title: "INSTALAÇÃO DE IP",
-    address:
-      "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
-    installation: "420466369",
-    clientName: "CITTA TELECOM LTDA",
-    time: "09:00",
-    status: "Concluído",
-    priority: 60,
-    estimatedTime: 40,
-    estimatedCost: null,
-    description: "Instalação de Iluminação Pública",
-    createdAt: "2025-10-21T01:48:51.321Z",
-    coordinates: {
-      latitude: -22.97276378,
-      longitude: -43.3974463,
-    },
-  },
-  {
-    id: "1b418355-2c17-47be-a125-bcdc22c6755e",
-    number: "1404507294",
-    title: "MANUTENÇÃO DE IP",
-    address: "R NOVA 61, FAVELA ITARARE, RIO DE JANEIRO",
-    installation: "412185740",
-    clientName: "JAMIL VIEIRA DE OLIVEIRA",
-    time: "14:00",
-    status: "Aberto",
-    priority: 0,
-    estimatedTime: 40,
-    estimatedCost: "120",
-    description: "Manutenção de Iluminação Pública",
-    createdAt: "2025-10-21T01:48:51.344Z",
-    coordinates: {
-      latitude: -22.86024512,
-      longitude: -43.26898816,
-    },
-  },
-  {
-    id: "ff0871a5-a897-4d70-b799-fa64d739cb48",
-    number: "1400782929",
-    title: "REMOÇÃO DE IP",
-    address: "R ITAPECERICA 1SN FD, REALENGO, RIO DE JANEIRO",
-    installation: "411445485",
-    clientName: "RAQUEL MENDES MARTINS",
-    time: "16:30",
-    status: "Aberto",
-    priority: 0,
-    estimatedTime: 40,
-    estimatedCost: "120",
-    description: "Remoção de Iluminação Pública",
-    createdAt: "2025-10-21T01:48:51.364Z",
-    coordinates: {
-      latitude: null,
-      longitude: null,
-    },
-  },
-  {
-    id: "22e1dfd5-e5f2-490e-a633-8dd2c3332df0",
-    number: "1404081105",
-    title: "MANUTENÇÃO DE REATORES",
-    address: "R MIRANGA 477A CA 3, REALENGO, RIO DE JANEIRO",
-    installation: "414271031",
-    clientName: "ALEXANDRE DA SILVA MOURA",
-    time: "11:00",
-    status: "Aberto",
-    priority: 0,
-    estimatedTime: 40,
-    estimatedCost: null,
-    description: "Manutenção de Reatores",
-    createdAt: "2025-10-21T01:48:51.385Z",
-    coordinates: {
-      latitude: null,
-      longitude: null,
-    },
-  },
-];
+// Interface para mapear dados da API para o formato da UI
+interface ServiceNote {
+  id: string;
+  number: string;
+  title: string;
+  address: string | null;
+  installation: string;
+  clientName: string;
+  time: string;
+  status: string;
+  priority: number;
+  estimatedTime: number;
+  estimatedCost: string | null;
+  description: string;
+  createdAt: string;
+  coordinates: {
+    latitude: number | null;
+    longitude: number | null;
+  };
+}
 
 type NoteStatus = "not_started" | "in_progress" | "completed";
 
@@ -138,9 +79,46 @@ export default function NoteDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { user } = useAuth();
+  const { orders, isLoading, error, loadBdiOrders } = useBdi();
   const insets = useSafeAreaInsets();
 
-  const [note, setNote] = useState(serviceNotes.find((n) => n.id === id));
+  // Função para mapear dados da API para o formato da UI
+  const mapOrderToServiceNote = (order: any): ServiceNote => {
+    return {
+      id: order.id,
+      number: order.number,
+      title: order.serviceType.name,
+      address: order.consumerUnit.address,
+      installation: order.consumerUnit.installation,
+      clientName: order.consumerUnit.partner.name,
+      time: new Date(order.createdAt).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      status: order.status.name,
+      priority: order.serviceType.priority,
+      estimatedTime: order.serviceType.estimatedTimeMin,
+      estimatedCost: order.serviceType.estimatedCost,
+      description: order.serviceType.name,
+      createdAt: order.createdAt,
+      coordinates: {
+        latitude: order.consumerUnit.latitude,
+        longitude: order.consumerUnit.longitude,
+      },
+    };
+  };
+
+  // Mapear orders para serviceNotes e encontrar a nota atual
+  const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
+  const [note, setNote] = useState<ServiceNote | undefined>(
+    serviceNotes.find((n) => n.id === id)
+  );
+
+  // Atualizar nota quando orders mudarem
+  useEffect(() => {
+    const currentNote = serviceNotes.find((n) => n.id === id);
+    setNote(currentNote);
+  }, [orders, id]);
   const [status, setStatus] = useState<NoteStatus>(
     note?.status ? mapApiStatusToNoteStatus(note.status) : "not_started"
   );
@@ -628,10 +606,63 @@ export default function NoteDetailScreen() {
     `;
   };
 
+  // Loading state
+  if (isLoading) {
+    return (
+      <View
+        className="flex-1 bg-gray-50 items-center justify-center"
+        style={{ paddingTop: insets.top }}
+      >
+        <ActivityIndicator size="large" color="#3B82F6" />
+        <Text className="text-gray-600 mt-4">
+          Carregando detalhes da nota...
+        </Text>
+      </View>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <View
+        className="flex-1 bg-gray-50 items-center justify-center px-6"
+        style={{ paddingTop: insets.top }}
+      >
+        <Ionicons name="alert-circle" size={48} color="#DC2626" />
+        <Text className="text-lg font-semibold text-gray-900 mt-4 mb-2">
+          Erro ao carregar
+        </Text>
+        <Text className="text-gray-600 text-center mb-6">{error}</Text>
+        <TouchableOpacity
+          onPress={loadBdiOrders}
+          className="bg-blue-500 px-6 py-3 rounded-lg"
+        >
+          <Text className="text-white font-medium">Tentar novamente</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // Not found state
   if (!note) {
     return (
-      <View className="flex-1 bg-gray-50 items-center justify-center">
-        <Text className="text-lg text-gray-600">Nota não encontrada</Text>
+      <View
+        className="flex-1 bg-gray-50 items-center justify-center px-6"
+        style={{ paddingTop: insets.top }}
+      >
+        <Ionicons name="document-outline" size={48} color="#9CA3AF" />
+        <Text className="text-lg font-semibold text-gray-900 mt-4 mb-2">
+          Nota não encontrada
+        </Text>
+        <Text className="text-gray-600 text-center mb-6">
+          A nota de serviço não foi encontrada ou não está disponível.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          className="bg-gray-500 px-6 py-3 rounded-lg"
+        >
+          <Text className="text-white font-medium">Voltar</Text>
+        </TouchableOpacity>
       </View>
     );
   }

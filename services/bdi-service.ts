@@ -1,0 +1,139 @@
+// BDI Service for loading service orders
+export interface Partner {
+  id: string;
+  name: string;
+  cpf: string | null;
+  cnpj: string | null;
+  birthDate: string | null;
+  address: string | null;
+  cep: string | null;
+  createdAt: string;
+  email: string | null;
+  phone: string | null;
+  contractId: string;
+  updatedAt: string;
+}
+
+export interface Contract {
+  id: string;
+  number: string;
+  contractor: string;
+  cnpj: string;
+  cpf: string;
+  alias: string;
+  startValidity: string;
+  endValidity: string;
+  statusText: string;
+  planId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConsumerUnit {
+  id: string;
+  installation: string;
+  address: string | null;
+  cep: string | null;
+  latitude: number;
+  longitude: number;
+  meter: string | null;
+  contractId: string;
+  partnerId: string;
+  createdAt: string;
+  updatedAt: string;
+  partner: Partner;
+}
+
+export interface ServiceType {
+  id: string;
+  name: string;
+  estimatedTimeMin: number;
+  estimatedCost: string | null;
+  estimatedMaterial: string | null;
+  priority: number;
+  contractId: string;
+  skillId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Status {
+  id: string;
+  name: string;
+  contractId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Order {
+  id: string;
+  number: string;
+  origin: string;
+  note: string | null;
+  attachments: any[];
+  closedAt: string | null;
+  contractId: string;
+  consumerUnitId: string;
+  serviceTypeId: string;
+  statusId: string;
+  createdAt: string;
+  updatedAt: string;
+  contract: Contract;
+  consumerUnit: ConsumerUnit;
+  serviceType: ServiceType;
+  status: Status;
+}
+
+export interface LoadBdiResponse {
+  orders: Order[];
+}
+
+import { API_BASE_URL, API_TIMEOUT, DEFAULT_HEADERS } from "../config/api";
+
+export const bdiService = {
+  /**
+   * Carrega lista de BDI (ordens de serviço) autenticada
+   */
+  async loadBdi(accessToken: string): Promise<Order[]> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/app/load-bdi`, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Erro ao carregar BDI");
+      }
+
+      const data: LoadBdiResponse = await response.json();
+      return data.orders;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+};

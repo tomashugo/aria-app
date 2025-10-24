@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { authService, LoginCredentials, User } from "../services/auth-service";
+import { storageService } from "../services/storage-service";
 
 interface AuthContextData {
   user: User | null;
@@ -14,6 +15,7 @@ interface AuthContextData {
   isAuthenticated: boolean;
   signIn: (credentials: LoginCredentials) => Promise<void>;
   signOut: () => Promise<void>;
+  clearAllData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextData>({} as AuthContextData);
@@ -95,6 +97,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }
 
+  async function clearAllData() {
+    try {
+      await storageService.clearAllData();
+      setUser(null);
+    } catch (error) {
+      console.error("Erro ao limpar dados:", error);
+      throw error;
+    }
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -103,6 +115,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         isAuthenticated: !!user,
         signIn,
         signOut,
+        clearAllData,
       }}
     >
       {children}

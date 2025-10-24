@@ -13,87 +13,33 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBdi } from "../../contexts/BdiContext";
 
-// Dados das notas de serviço baseados na API
-const serviceNotes = [
-  {
-    id: "c8c40a96-a875-483d-9215-415f0e71e3eb",
-    number: "1402429533",
-    title: "VERIFICAÇÃO SMLC",
-    address:
-      "AV EMB ABELARDO BUENO 3500 SL 1601, BARRA DA TIJUCA, RIO DE JANEIRO",
-    installation: "420466369",
-    clientName: "CITTA TELECOM LTDA",
-    time: "09:00",
-    status: "Concluído",
-    priority: 60,
-    estimatedTime: 40,
-    estimatedCost: null,
-    description: "Verificação SMLC - Sistema de Medição de Leitura de Consumo",
-    coordinates: {
-      latitude: -22.97276378,
-      longitude: -43.3974463,
-    },
-  },
-  {
-    id: "1b418355-2c17-47be-a125-bcdc22c6755e",
-    number: "1404507294",
-    title: "RELIGA",
-    address: "R NOVA 61, FAVELA ITARARE, RIO DE JANEIRO",
-    installation: "412185740",
-    clientName: "JAMIL VIEIRA DE OLIVEIRA",
-    time: "14:00",
-    status: "Aberto",
-    priority: 0,
-    estimatedTime: 40,
-    estimatedCost: "120",
-    description: "Religação de energia elétrica",
-    coordinates: {
-      latitude: -22.86024512,
-      longitude: -43.26898816,
-    },
-  },
-  {
-    id: "ff0871a5-a897-4d70-b799-fa64d739cb48",
-    number: "1400782929",
-    title: "OUVIDORIA",
-    address: "R ITAPECERICA 1SN FD, REALENGO, RIO DE JANEIRO",
-    installation: "411445485",
-    clientName: "RAQUEL MENDES MARTINS",
-    time: "16:30",
-    status: "Aberto",
-    priority: 0,
-    estimatedTime: 40,
-    estimatedCost: "120",
-    description: "Atendimento via ouvidoria",
-    coordinates: {
-      latitude: null,
-      longitude: null,
-    },
-  },
-  {
-    id: "22e1dfd5-e5f2-490e-a633-8dd2c3332df0",
-    number: "1404081105",
-    title: "PROCESSO JUD",
-    address: "R MIRANGA 477A CA 3, REALENGO, RIO DE JANEIRO",
-    installation: "414271031",
-    clientName: "ALEXANDRE DA SILVA MOURA",
-    time: "11:00",
-    status: "Aberto",
-    priority: 0,
-    estimatedTime: 40,
-    estimatedCost: null,
-    description: "Processo judicial",
-    coordinates: {
-      latitude: null,
-      longitude: null,
-    },
-  },
-];
+// Interface para mapear dados da API para o formato da UI
+interface ServiceNote {
+  id: string;
+  number: string;
+  title: string;
+  address: string | null;
+  installation: string;
+  clientName: string;
+  time: string;
+  status: string;
+  priority: number;
+  estimatedTime: number;
+  estimatedCost: string | null;
+  description: string;
+  createdAt: string;
+  coordinates: {
+    latitude: number | null;
+    longitude: number | null;
+  };
+}
 
 export default function MapScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { orders, isLoading, error, loadBdiOrders } = useBdi();
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
@@ -101,8 +47,41 @@ export default function MapScreen() {
   const webViewRef = useRef<WebView>(null);
   const insets = useSafeAreaInsets();
 
+  // Função para mapear dados da API para o formato da UI
+  const mapOrderToServiceNote = (order: any): ServiceNote => {
+    return {
+      id: order.id,
+      number: order.number,
+      title: order.serviceType.name,
+      address: order.consumerUnit.address,
+      installation: order.consumerUnit.installation,
+      clientName: order.consumerUnit.partner.name,
+      time: new Date(order.createdAt).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      status: order.status.name,
+      priority: order.serviceType.priority,
+      estimatedTime: order.serviceType.estimatedTimeMin,
+      estimatedCost: order.serviceType.estimatedCost,
+      description: order.serviceType.name,
+      createdAt: order.createdAt,
+      coordinates: {
+        latitude: order.consumerUnit.latitude,
+        longitude: order.consumerUnit.longitude,
+      },
+    };
+  };
+
+  // Mapear orders para serviceNotes
+  const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
+
   useEffect(() => {
     getCurrentLocation();
+    // Carregar BDI orders se ainda não foram carregados
+    if (orders.length === 0 && !isLoading) {
+      loadBdiOrders();
+    }
   }, []);
 
   const getCurrentLocation = async () => {
@@ -190,7 +169,8 @@ export default function MapScreen() {
   };
 
   // Função para escapar strings para uso em JavaScript
-  const escapeString = (str: string) => {
+  const escapeString = (str: string | null) => {
+    if (!str) return "";
     return str
       .replace(/\\/g, "\\\\")
       .replace(/"/g, '\\"')
@@ -452,6 +432,43 @@ export default function MapScreen() {
     `;
   };
 
+  // Loading state
+  if (isLoading && orders.length === 0) {
+    return (
+      <View
+        className="flex-1 bg-gray-50 items-center justify-center"
+        style={{ paddingTop: insets.top }}
+      >
+        <ActivityIndicator size="large" color="#3B82F6" />
+        <Text className="text-gray-600 mt-4">
+          Carregando notas de serviço...
+        </Text>
+      </View>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <View
+        className="flex-1 bg-gray-50 items-center justify-center px-6"
+        style={{ paddingTop: insets.top }}
+      >
+        <Ionicons name="alert-circle" size={48} color="#DC2626" />
+        <Text className="text-lg font-semibold text-gray-900 mt-4 mb-2">
+          Erro ao carregar
+        </Text>
+        <Text className="text-gray-600 text-center mb-6">{error}</Text>
+        <TouchableOpacity
+          onPress={loadBdiOrders}
+          className="bg-blue-500 px-6 py-3 rounded-lg"
+        >
+          <Text className="text-white font-medium">Tentar novamente</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
@@ -586,74 +603,89 @@ export default function MapScreen() {
             Notas de Serviço no Mapa
           </Text>
 
-          {serviceNotes.map((task) => (
-            <TouchableOpacity
-              key={task.id}
-              className={`rounded-xl p-4 mb-3 border ${
-                task.status === "Concluído"
-                  ? "bg-green-50 border-green-200"
-                  : !canAccessNote(task.id)
-                  ? "bg-gray-100 border-gray-300 opacity-60"
-                  : "bg-gray-50 border-gray-200"
-              }`}
-              onPress={() => handleNotePress(task.id)}
-            >
-              <View className="flex-row items-start">
-                <View
-                  className={`w-4 h-4 rounded-full mr-3 mt-1`}
-                  style={{ backgroundColor: getPriorityColor(task.priority) }}
-                />
-                <View className="flex-1">
-                  <View className="flex-row items-start justify-between mb-1">
-                    <Text className="text-base font-semibold text-gray-900 flex-1">
-                      {task.title}
+          {serviceNotes.length === 0 ? (
+            <View className="items-center py-8">
+              <Ionicons name="map-outline" size={48} color="#9CA3AF" />
+              <Text className="text-gray-600 text-center mt-4">
+                Nenhuma nota de serviço encontrada
+              </Text>
+              <TouchableOpacity
+                onPress={loadBdiOrders}
+                className="bg-blue-500 px-6 py-3 rounded-lg mt-4"
+              >
+                <Text className="text-white font-medium">Carregar BDI</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            serviceNotes.map((task) => (
+              <TouchableOpacity
+                key={task.id}
+                className={`rounded-xl p-4 mb-3 border ${
+                  task.status === "Concluído"
+                    ? "bg-green-50 border-green-200"
+                    : !canAccessNote(task.id)
+                    ? "bg-gray-100 border-gray-300 opacity-60"
+                    : "bg-gray-50 border-gray-200"
+                }`}
+                onPress={() => handleNotePress(task.id)}
+              >
+                <View className="flex-row items-start">
+                  <View
+                    className={`w-4 h-4 rounded-full mr-3 mt-1`}
+                    style={{ backgroundColor: getPriorityColor(task.priority) }}
+                  />
+                  <View className="flex-1">
+                    <View className="flex-row items-start justify-between mb-1">
+                      <Text className="text-base font-semibold text-gray-900 flex-1">
+                        {task.title}
+                      </Text>
+                      <Text className="text-xs text-gray-500 ml-2">
+                        #{task.number}
+                      </Text>
+                    </View>
+                    <Text className="text-sm text-gray-600 mb-2">
+                      {task.description}
                     </Text>
-                    <Text className="text-xs text-gray-500 ml-2">
-                      #{task.number}
+                    <Text className="text-xs text-gray-500 mb-2">
+                      Cliente: {task.clientName}
                     </Text>
-                  </View>
-                  <Text className="text-sm text-gray-600 mb-2">
-                    {task.description}
-                  </Text>
-                  <Text className="text-xs text-gray-500 mb-2">
-                    Cliente: {task.clientName}
-                  </Text>
-                  <View className="flex-row items-center">
-                    <Ionicons name="location" size={14} color="#6B7280" />
-                    <Text
-                      className="text-xs text-gray-500 ml-1 flex-1"
-                      numberOfLines={1}
-                    >
-                      {task.address}
-                    </Text>
-                  </View>
-                  <View className="flex-row items-center mt-2">
-                    <View
-                      className={`px-2 py-1 rounded-full ${
-                        task.status === "Concluído"
-                          ? "bg-green-100"
-                          : task.status === "Em Andamento"
-                          ? "bg-blue-100"
-                          : "bg-yellow-100"
-                      }`}
-                    >
+                    <View className="flex-row items-center">
+                      <Ionicons name="location" size={14} color="#6B7280" />
                       <Text
-                        className={`text-xs font-medium ${
+                        className="text-xs text-gray-500 ml-1 flex-1"
+                        numberOfLines={1}
+                      >
+                        {task.address}
+                      </Text>
+                    </View>
+                    <View className="flex-row items-center mt-2">
+                      <View
+                        className={`px-2 py-1 rounded-full ${
                           task.status === "Concluído"
-                            ? "text-green-800"
+                            ? "bg-green-100"
                             : task.status === "Em Andamento"
-                            ? "text-blue-800"
-                            : "text-yellow-800"
+                            ? "bg-blue-100"
+                            : "bg-yellow-100"
                         }`}
                       >
-                        {task.status}
-                      </Text>
+                        <Text
+                          className={`text-xs font-medium ${
+                            task.status === "Concluído"
+                              ? "text-green-800"
+                              : task.status === "Em Andamento"
+                              ? "text-blue-800"
+                              : "text-yellow-800"
+                          }`}
+                        >
+                          {task.status}
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 </View>
-              </View>
-            </TouchableOpacity>
-          ))}
+              </TouchableOpacity>
+            ))
+          )}
         </ScrollView>
       </View>
     </View>
