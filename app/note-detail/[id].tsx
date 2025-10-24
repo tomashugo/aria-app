@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
+import { useAuth } from "../../contexts/AuthContext";
 
 // Dados das notas de serviço baseados na API
 const serviceNotes = [
@@ -120,6 +121,7 @@ interface NoteFormData {
 export default function NoteDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
   const [note, setNote] = useState(serviceNotes.find((n) => n.id === id));
@@ -599,9 +601,12 @@ export default function NoteDetailScreen() {
         >
           <Ionicons name="arrow-back" size={20} color="#374151" />
         </TouchableOpacity>
-        <Text className="text-lg font-semibold text-gray-900">
-          Detalhes da Nota
-        </Text>
+        <View className="flex-1 items-center">
+          <Text className="text-lg font-semibold text-gray-900">
+            Detalhes da Nota
+          </Text>
+          <Text className="text-xs text-gray-600">{user?.name}</Text>
+        </View>
         <TouchableOpacity
           onPress={handleSave}
           className="w-10 h-10 bg-blue-500 rounded-full items-center justify-center"

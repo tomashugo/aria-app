@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import { useAuth } from "../../contexts/AuthContext";
 
 // Dados das notas de serviço baseados na API
 const serviceNotes = [
@@ -92,6 +93,7 @@ const serviceNotes = [
 
 export default function MapScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
@@ -466,12 +468,13 @@ export default function MapScreen() {
         >
           <Ionicons name="arrow-back" size={20} color="white" />
         </TouchableOpacity>
-        <Text className="text-lg font-semibold text-gray-900">
-          Notas de Serviço
-        </Text>
-        <TouchableOpacity className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center">
-          <Ionicons name="ellipsis-horizontal" size={20} color="#374151" />
-        </TouchableOpacity>
+        <View className="flex-1 items-center">
+          <Text className="text-lg font-semibold text-gray-900">
+            Notas de Serviço
+          </Text>
+          <Text className="text-xs text-gray-600">{user?.name}</Text>
+        </View>
+        <View className="w-10" />
       </View>
 
       {/* Map */}

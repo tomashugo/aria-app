@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -80,6 +81,7 @@ interface Notification {
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [notificationsList, setNotificationsList] =
     useState<Notification[]>(notifications);
@@ -271,9 +273,12 @@ export default function NotificationsScreen() {
         >
           <Ionicons name="arrow-back" size={20} color="#374151" />
         </TouchableOpacity>
-        <Text className="text-lg font-semibold text-gray-900">
-          Notificações
-        </Text>
+        <View className="flex-1 items-center">
+          <Text className="text-lg font-semibold text-gray-900">
+            Notificações
+          </Text>
+          <Text className="text-xs text-gray-600">{user?.name}</Text>
+        </View>
         <TouchableOpacity
           onPress={markAllAsRead}
           className="w-10 h-10 bg-blue-100 rounded-full items-center justify-center"
@@ -327,4 +332,3 @@ export default function NotificationsScreen() {
     </View>
   );
 }
-

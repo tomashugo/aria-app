@@ -1,15 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import {
-  Alert,
-  Image,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "../../contexts/AuthContext";
 
 // Dados das notas de serviço baseados na API
 const serviceNotes = [
@@ -94,6 +88,7 @@ const serviceNotes = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const insets = useSafeAreaInsets();
 
@@ -162,26 +157,20 @@ export default function HomeScreen() {
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="pt-10 pb-6 bg-white">
-        <View className="flex-row items-center justify-between mb-6">
-          <View className="pl-6">
+        <View className="flex-row items-center justify-between mb-6 px-6">
+          <View className="flex-1">
             <Text className="text-2xl font-bold text-gray-900 mb-2">
-              Olá 👋 Eletricista
+              Olá 👋 {user?.name.split(" ")[0]}
             </Text>
             <Text className="text-gray-600">Bem-vindo de volta!</Text>
           </View>
-          <View className="flex-row items-center space-x-2 -mr-2">
-            <TouchableOpacity
-              onPress={() => router.push("/notifications")}
-              className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center relative"
-            >
-              <Ionicons name="notifications" size={20} color="#374151" />
-              <View className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full" />
-            </TouchableOpacity>
-            <Image
-              source={{ uri: "https://via.placeholder.com/40" }}
-              className="w-10 h-10 rounded-full"
-            />
-          </View>
+          <TouchableOpacity
+            onPress={() => router.push("/notifications")}
+            className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center relative"
+          >
+            <Ionicons name="notifications" size={20} color="#374151" />
+            <View className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full" />
+          </TouchableOpacity>
         </View>
 
         {/* Calendar */}
