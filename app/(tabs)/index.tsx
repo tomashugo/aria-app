@@ -159,6 +159,7 @@ export default function HomeScreen() {
       <View className="pt-10 pb-6 bg-white">
         <View className="flex-row items-center justify-between mb-6 px-6">
           <View className="flex-1">
+            <Text className="text-sm text-gray-500 mb-1">Aria</Text>
             <Text className="text-2xl font-bold text-gray-900 mb-2">
               Olá 👋 {user?.name.split(" ")[0]}
             </Text>

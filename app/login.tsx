@@ -63,9 +63,7 @@ export default function LoginScreen() {
           <View className="w-20 h-20 bg-blue-500 rounded-full items-center justify-center mb-4">
             <Ionicons name="flash" size={40} color="white" />
           </View>
-          <Text className="text-3xl font-bold text-gray-900 mb-2">
-            Bem-vindo
-          </Text>
+          <Text className="text-3xl font-bold text-gray-900 mb-2">Aria</Text>
           <Text className="text-base text-gray-600">
             Faça login para continuar
           </Text>

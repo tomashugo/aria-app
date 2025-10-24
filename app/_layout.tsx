@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import {
   DarkTheme,
   DefaultTheme,
@@ -6,7 +7,7 @@ import {
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "./globals.css";
@@ -43,6 +44,10 @@ function RootLayoutNav() {
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center bg-white">
+        <View className="w-20 h-20 bg-blue-500 rounded-full items-center justify-center mb-4">
+          <Ionicons name="flash" size={40} color="white" />
+        </View>
+        <Text className="text-2xl font-bold text-gray-900 mb-4">Aria</Text>
         <ActivityIndicator size="large" color="#3B82F6" />
       </View>
     );
