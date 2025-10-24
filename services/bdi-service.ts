@@ -100,6 +100,11 @@ export interface FinalizeOrderPayload {
   attachments: string[];
 }
 
+export interface NotInspectedOrderPayload {
+  id: string;
+  note: string;
+}
+
 export const bdiService = {
   /**
    * Carrega lista de BDI (ordens de serviço) autenticada
@@ -223,6 +228,55 @@ export const bdiService = {
 
       const data: { order: Order } = await response.json();
       return data.order;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Marca uma ordem como não inspecionada
+   */
+  async notInspectedOrder(
+    accessToken: string,
+    payload: NotInspectedOrderPayload
+  ): Promise<void> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/app/ni-order`, {
+        method: "POST",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.message || "Erro ao marcar como não inspecionada"
+        );
+      }
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === "AbortError") {

@@ -21,7 +21,11 @@ import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBdi } from "../../contexts/BdiContext";
-import { bdiService, FinalizeOrderPayload } from "../../services/bdi-service";
+import {
+  bdiService,
+  FinalizeOrderPayload,
+  NotInspectedOrderPayload,
+} from "../../services/bdi-service";
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -320,6 +324,10 @@ export default function NoteDetailScreen() {
     return false;
   };
 
+  const canMarkAsNotInspected = () => {
+    return status === "not_started" || status === "in_progress";
+  };
+
   const handleStatusChange = (newStatus: NoteStatus) => {
     if (!canChangeStatus(newStatus)) {
       Alert.alert("Erro", "Não é possível alterar o status nesta sequência");
@@ -439,6 +447,71 @@ export default function NoteDetailScreen() {
         error instanceof Error ? error.message : "Erro ao finalizar nota"
       );
     }
+  };
+
+  const handleNotInspected = () => {
+    Alert.prompt(
+      "Não Inspecionado",
+      "Por favor, informe o motivo pelo qual esta nota não será inspecionada:",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Confirmar",
+          onPress: async (observation) => {
+            if (!observation || !observation.trim()) {
+              Alert.alert("Erro", "É necessário informar o motivo");
+              return;
+            }
+
+            if (!user?.accessToken) {
+              Alert.alert("Erro", "Usuário não autenticado");
+              return;
+            }
+
+            try {
+              const payload: NotInspectedOrderPayload = {
+                id: id as string,
+                note: observation.trim(),
+              };
+
+              await bdiService.notInspectedOrder(user.accessToken, payload);
+
+              // Try to reload the BDI list to get updated data
+              try {
+                await loadBdiOrders();
+              } catch (reloadError) {
+                // Continue without updating data
+              }
+
+              // Clear cache
+              try {
+                await AsyncStorage.removeItem(`note_${id}_form_data`);
+                await AsyncStorage.removeItem(`timer_${id}`);
+              } catch (error) {
+                console.error("Erro ao limpar cache:", error);
+              }
+
+              Alert.alert("Sucesso", "Nota marcada como não inspecionada!");
+              router.push("/(tabs)");
+            } catch (error) {
+              console.error("Erro ao marcar como não inspecionada:", error);
+              Alert.alert(
+                "Erro",
+                error instanceof Error
+                  ? error.message
+                  : "Erro ao marcar como não inspecionada"
+              );
+            }
+          },
+        },
+      ],
+      "plain-text",
+      "",
+      "default"
+    );
   };
 
   // Função para solicitar permissões
@@ -896,42 +969,73 @@ export default function NoteDetailScreen() {
             </View>
 
             {/* Status Buttons */}
-            <View className="flex-row space-x-3">
-              <TouchableOpacity
-                onPress={() => handleStatusChange("in_progress")}
-                disabled={!canChangeStatus("in_progress")}
-                className={`flex-1 py-3 mr-3 px-4 rounded-xl ${
-                  canChangeStatus("in_progress")
-                    ? "bg-yellow-500"
-                    : "bg-gray-300"
-                }`}
-              >
-                <Text
-                  className={`text-center font-medium ${
+            <View className="space-y-6 gap-2">
+              {/* First row: Iniciar and Finalizar */}
+              <View className="flex-row space-x-8">
+                <TouchableOpacity
+                  onPress={() => handleStatusChange("in_progress")}
+                  disabled={!canChangeStatus("in_progress")}
+                  className={`flex-1 py-4 px-6 rounded-xl ${
                     canChangeStatus("in_progress")
-                      ? "text-white"
-                      : "text-gray-500"
+                      ? "bg-yellow-500"
+                      : "bg-gray-300"
                   }`}
                 >
-                  Iniciar
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    className={`text-center font-semibold text-base ${
+                      canChangeStatus("in_progress")
+                        ? "text-white"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    Iniciar
+                  </Text>
+                </TouchableOpacity>
 
+                <TouchableOpacity
+                  onPress={() => handleStatusChange("completed")}
+                  disabled={!canChangeStatus("completed")}
+                  className={`flex-1 py-4 px-6 rounded-xl ${
+                    canChangeStatus("completed")
+                      ? "bg-green-500"
+                      : "bg-gray-300"
+                  }`}
+                >
+                  <Text
+                    className={`text-center font-semibold text-base ${
+                      canChangeStatus("completed")
+                        ? "text-white"
+                        : "text-gray-500"
+                    }`}
+                  >
+                    Finalizar
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Separator line */}
+              <View className="flex-row items-center">
+                <View className="flex-1 h-px bg-gray-200" />
+                <Text className="px-4 text-xs text-gray-400 font-medium">
+                  OU
+                </Text>
+                <View className="flex-1 h-px bg-gray-200" />
+              </View>
+
+              {/* Second row: Não Inspecionado */}
               <TouchableOpacity
-                onPress={() => handleStatusChange("completed")}
-                disabled={!canChangeStatus("completed")}
-                className={`flex-1 ml-3 py-3 px-4 rounded-xl ${
-                  canChangeStatus("completed") ? "bg-green-500" : "bg-gray-300"
+                onPress={handleNotInspected}
+                disabled={!canMarkAsNotInspected()}
+                className={`py-4 px-6 rounded-xl ${
+                  canMarkAsNotInspected() ? "bg-orange-500" : "bg-gray-300"
                 }`}
               >
                 <Text
-                  className={`text-center font-medium ${
-                    canChangeStatus("completed")
-                      ? "text-white"
-                      : "text-gray-500"
+                  className={`text-center font-semibold text-base ${
+                    canMarkAsNotInspected() ? "text-white" : "text-gray-500"
                   }`}
                 >
-                  Finalizar
+                  Não Inspecionado
                 </Text>
               </TouchableOpacity>
             </View>

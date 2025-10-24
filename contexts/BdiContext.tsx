@@ -16,6 +16,7 @@ interface BdiContextData {
   loadBdiOrders: () => Promise<void>;
   refreshBdiOrders: () => Promise<void>;
   updateOrder: (orderId: string, updatedOrder: Order) => Promise<void>;
+  clearError: () => void;
 }
 
 const BdiContext = createContext<BdiContextData>({} as BdiContextData);
@@ -63,7 +64,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
     try {
       setIsLoading(true);
-      setError(null);
+      setError(null); // Limpar erro antes de tentar novamente
 
       const bdiOrders = await bdiService.loadBdi(user.accessToken);
       setOrders(bdiOrders);
@@ -72,7 +73,22 @@ export function BdiProvider({ children }: BdiProviderProps) {
       await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
     } catch (error) {
       console.error("Erro ao carregar BDI:", error);
-      setError(error instanceof Error ? error.message : "Erro ao carregar BDI");
+      const errorMessage =
+        error instanceof Error ? error.message : "Erro ao carregar BDI";
+      setError(errorMessage);
+
+      // Tentar carregar dados do cache se houver erro de rede
+      try {
+        const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+        if (storedOrders) {
+          const parsedOrders: Order[] = JSON.parse(storedOrders);
+          setOrders(parsedOrders);
+          // Se conseguimos carregar do cache, limpar o erro
+          setError(null);
+        }
+      } catch (cacheError) {
+        console.error("Erro ao carregar do cache:", cacheError);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -101,6 +117,10 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
+  function clearError() {
+    setError(null);
+  }
+
   return (
     <BdiContext.Provider
       value={{
@@ -110,6 +130,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
         loadBdiOrders,
         refreshBdiOrders,
         updateOrder,
+        clearError,
       }}
     >
       {children}

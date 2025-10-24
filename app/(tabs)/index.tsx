@@ -38,8 +38,14 @@ interface ServiceNote {
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { orders, isLoading, error, loadBdiOrders, refreshBdiOrders } =
-    useBdi();
+  const {
+    orders,
+    isLoading,
+    error,
+    loadBdiOrders,
+    refreshBdiOrders,
+    clearError,
+  } = useBdi();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
@@ -268,14 +274,22 @@ export default function HomeScreen() {
             <View className="flex-row items-center">
               <Ionicons name="alert-circle" size={20} color="#DC2626" />
               <Text className="text-red-800 ml-3 flex-1">{error}</Text>
-              <TouchableOpacity
-                onPress={loadBdiOrders}
-                className="bg-red-100 px-4 py-2 rounded-lg"
-              >
-                <Text className="text-red-800 font-medium">
-                  Tentar novamente
-                </Text>
-              </TouchableOpacity>
+              <View className="flex-row space-x-2">
+                <TouchableOpacity
+                  onPress={clearError}
+                  className="bg-gray-100 px-3 py-2 rounded-lg"
+                >
+                  <Ionicons name="close" size={16} color="#6B7280" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={loadBdiOrders}
+                  className="bg-red-100 px-4 py-2 rounded-lg"
+                >
+                  <Text className="text-red-800 font-medium">
+                    Tentar novamente
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         )}

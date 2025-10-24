@@ -39,7 +39,7 @@ interface ServiceNote {
 export default function MapScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { orders, isLoading, error, loadBdiOrders } = useBdi();
+  const { orders, isLoading, error, loadBdiOrders, clearError } = useBdi();
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
@@ -463,12 +463,22 @@ export default function MapScreen() {
           Erro ao carregar
         </Text>
         <Text className="text-gray-600 text-center mb-6">{error}</Text>
-        <TouchableOpacity
-          onPress={loadBdiOrders}
-          className="bg-blue-500 px-6 py-3 rounded-lg"
-        >
-          <Text className="text-white font-medium">Tentar novamente</Text>
-        </TouchableOpacity>
+        <View className="flex-row space-x-3">
+          <TouchableOpacity
+            onPress={clearError}
+            className="bg-gray-500 px-6 py-3 rounded-lg flex-1"
+          >
+            <Text className="text-white font-medium text-center">Fechar</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={loadBdiOrders}
+            className="bg-blue-500 px-6 py-3 rounded-lg flex-1"
+          >
+            <Text className="text-white font-medium text-center">
+              Tentar novamente
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
