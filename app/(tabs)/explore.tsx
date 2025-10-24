@@ -138,6 +138,7 @@ export default function MapScreen() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "Concluído":
+      case "Finalizado":
         return "checkmark-circle";
       case "Aberto":
         return "time";
@@ -159,7 +160,10 @@ export default function MapScreen() {
 
     // Verifica se a nota anterior foi concluída
     const previousNote = serviceNotes[noteIndex - 1];
-    return previousNote.status === "Concluído";
+    return (
+      previousNote.status === "Concluído" ||
+      previousNote.status === "Finalizado"
+    );
   };
 
   const handleNotePress = (noteId: string) => {
@@ -170,7 +174,7 @@ export default function MapScreen() {
 
   // Função para escapar strings para uso em JavaScript
   const escapeString = (str: string | null) => {
-    if (!str) return "";
+    if (!str || str === null) return "";
     return str
       .replace(/\\/g, "\\\\")
       .replace(/"/g, '\\"')
@@ -188,13 +192,13 @@ export default function MapScreen() {
       .map((note, index) => {
         const canAccess = canAccessNote(note.id);
         const color =
-          note.status === "Concluído"
+          note.status === "Concluído" || note.status === "Finalizado"
             ? "#10B981"
             : !canAccess
             ? "#9CA3AF"
             : "#3B82F6";
         const icon =
-          note.status === "Concluído"
+          note.status === "Concluído" || note.status === "Finalizado"
             ? "checkmark"
             : !canAccess
             ? "lock"
@@ -621,7 +625,7 @@ export default function MapScreen() {
               <TouchableOpacity
                 key={task.id}
                 className={`rounded-xl p-4 mb-3 border ${
-                  task.status === "Concluído"
+                  task.status === "Concluído" || task.status === "Finalizado"
                     ? "bg-green-50 border-green-200"
                     : !canAccessNote(task.id)
                     ? "bg-gray-100 border-gray-300 opacity-60"
@@ -661,7 +665,8 @@ export default function MapScreen() {
                     <View className="flex-row items-center mt-2">
                       <View
                         className={`px-2 py-1 rounded-full ${
-                          task.status === "Concluído"
+                          task.status === "Concluído" ||
+                          task.status === "Finalizado"
                             ? "bg-green-100"
                             : task.status === "Em Andamento"
                             ? "bg-blue-100"
@@ -670,7 +675,8 @@ export default function MapScreen() {
                       >
                         <Text
                           className={`text-xs font-medium ${
-                            task.status === "Concluído"
+                            task.status === "Concluído" ||
+                            task.status === "Finalizado"
                               ? "text-green-800"
                               : task.status === "Em Andamento"
                               ? "text-blue-800"

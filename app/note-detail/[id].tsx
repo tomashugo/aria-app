@@ -21,6 +21,7 @@ import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBdi } from "../../contexts/BdiContext";
+import { bdiService, FinalizeOrderPayload } from "../../services/bdi-service";
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -79,7 +80,7 @@ export default function NoteDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { user } = useAuth();
-  const { orders, isLoading, error, loadBdiOrders } = useBdi();
+  const { orders, isLoading, error, loadBdiOrders, updateOrder } = useBdi();
   const insets = useSafeAreaInsets();
 
   // Função para mapear dados da API para o formato da UI
@@ -351,37 +352,93 @@ export default function NoteDetailScreen() {
   };
 
   const handleSave = async () => {
-    // Aqui você salvaria os dados no backend
-
-    // Para o mock, resetar a nota para o estado inicial
-    setStatus("not_started");
-    setStartTime(null);
-    setElapsedTime("00:00:00");
-    setIsTimerRunning(false);
-
-    // Limpar dados do formulário
-    const cleanFormData: NoteFormData = {
-      whatWasDone: "",
-      materialsUsed: "",
-      observations: "",
-      attachments: [],
-      clientSignature: "",
-    };
-    setFormData(cleanFormData);
-
-    // Limpar cache
-    try {
-      await AsyncStorage.removeItem(`note_${id}_form_data`);
-      await AsyncStorage.removeItem(`timer_${id}`);
-    } catch (error) {
-      console.error("Erro ao limpar cache:", error);
+    if (!user?.accessToken) {
+      Alert.alert("Erro", "Usuário não autenticado");
+      return;
     }
 
-    Alert.alert(
-      "Sucesso",
-      "Nota salva com sucesso! A nota foi resetada para teste."
-    );
-    router.push("/(tabs)");
+    // Validate required field
+    if (!formData.whatWasDone.trim()) {
+      Alert.alert(
+        "Erro",
+        "É necessário preencher o campo 'O que foi realizado'"
+      );
+      return;
+    }
+
+    try {
+      // Calculate timeSpent in minutes from elapsedTime string (HH:MM:SS)
+      const timeParts = elapsedTime.split(":");
+      const hours = parseInt(timeParts[0], 10);
+      const minutes = parseInt(timeParts[1], 10);
+      const seconds = parseInt(timeParts[2], 10);
+      const timeSpent = hours * 60 + minutes + seconds / 60;
+
+      // Build payload
+      const payload: FinalizeOrderPayload = {
+        id: id as string,
+        note: formData.observations,
+        workDone: formData.whatWasDone,
+        materials: formData.materialsUsed,
+        timeSpent: timeSpent,
+        closedAt: new Date().toISOString(),
+        attachments: formData.attachments.map((attachment) => attachment.name),
+      };
+
+      // Call finalizeOrder API
+      await bdiService.finalizeOrder(user.accessToken, payload);
+
+      // Try to load updated order, but don't fail if it doesn't work
+      try {
+        const updatedOrder = await bdiService.loadOrder(
+          user.accessToken,
+          id as string
+        );
+
+        // Update the specific order in BdiContext
+        await updateOrder(id as string, updatedOrder);
+      } catch (loadOrderError) {
+        // Fallback: reload the entire BDI list to get updated data
+        try {
+          await loadBdiOrders();
+        } catch (reloadError) {
+          // Continue without updating data
+        }
+      }
+
+      // Clear form data and timer from AsyncStorage
+      const cleanFormData: NoteFormData = {
+        whatWasDone: "",
+        materialsUsed: "",
+        observations: "",
+        attachments: [],
+        clientSignature: "",
+      };
+      setFormData(cleanFormData);
+
+      // Reset timer state
+      setStatus("not_started");
+      setStartTime(null);
+      setElapsedTime("00:00:00");
+      setIsTimerRunning(false);
+
+      // Clear cache
+      try {
+        await AsyncStorage.removeItem(`note_${id}_form_data`);
+        await AsyncStorage.removeItem(`timer_${id}`);
+      } catch (error) {
+        console.error("Erro ao limpar cache:", error);
+      }
+
+      Alert.alert("Sucesso", "Nota finalizada com sucesso!");
+      router.push("/(tabs)");
+    } catch (error) {
+      console.error("Erro ao finalizar nota:", error);
+      Alert.alert(
+        "Erro",
+        error instanceof Error ? error.message : "Erro ao finalizar nota"
+      );
+    }
   };
 
   // Função para solicitar permissões

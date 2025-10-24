@@ -15,6 +15,7 @@ interface BdiContextData {
   error: string | null;
   loadBdiOrders: () => Promise<void>;
   refreshBdiOrders: () => Promise<void>;
+  updateOrder: (orderId: string, updatedOrder: Order) => Promise<void>;
 }
 
 const BdiContext = createContext<BdiContextData>({} as BdiContextData);
@@ -81,6 +82,25 @@ export function BdiProvider({ children }: BdiProviderProps) {
     await loadBdiOrders();
   }
 
+  async function updateOrder(orderId: string, updatedOrder: Order) {
+    try {
+      const updatedOrders = orders.map((order) =>
+        order.id === orderId ? updatedOrder : order
+      );
+
+      setOrders(updatedOrders);
+
+      // Update AsyncStorage
+      await AsyncStorage.setItem(
+        BDI_STORAGE_KEY,
+        JSON.stringify(updatedOrders)
+      );
+    } catch (error) {
+      console.error("Erro ao atualizar ordem:", error);
+      throw error;
+    }
+  }
+
   return (
     <BdiContext.Provider
       value={{
@@ -89,6 +109,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
         error,
         loadBdiOrders,
         refreshBdiOrders,
+        updateOrder,
       }}
     >
       {children}

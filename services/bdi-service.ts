@@ -90,6 +90,16 @@ export interface LoadBdiResponse {
 
 import { API_BASE_URL, API_TIMEOUT, DEFAULT_HEADERS } from "../config/api";
 
+export interface FinalizeOrderPayload {
+  id: string;
+  note: string;
+  workDone: string;
+  materials: string;
+  timeSpent: number;
+  closedAt: string;
+  attachments: string[];
+}
+
 export const bdiService = {
   /**
    * Carrega lista de BDI (ordens de serviço) autenticada
@@ -117,6 +127,102 @@ export const bdiService = {
 
       const data: LoadBdiResponse = await response.json();
       return data.orders;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Finaliza uma ordem de serviço
+   */
+  async finalizeOrder(
+    accessToken: string,
+    payload: FinalizeOrderPayload
+  ): Promise<void> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/app/finalize-order`, {
+        method: "POST",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Erro ao finalizar ordem");
+      }
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Carrega uma ordem específica por ID
+   */
+  async loadOrder(accessToken: string, orderId: string): Promise<Order> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(
+        `${API_BASE_URL}/app/load-order-by-id/${orderId}`,
+        {
+          method: "GET",
+          headers: {
+            ...DEFAULT_HEADERS,
+            Authorization: `Bearer ${accessToken}`,
+          },
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Erro ao carregar ordem");
+      }
+
+      const data: { order: Order } = await response.json();
+      return data.order;
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === "AbortError") {

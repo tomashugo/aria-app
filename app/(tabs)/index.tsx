@@ -109,7 +109,7 @@ export default function HomeScreen() {
 
   const pendingTasks = serviceNotes.filter((task) => task.status === "Aberto");
   const completedTasks = serviceNotes.filter(
-    (task) => task.status === "Concluído"
+    (task) => task.status === "Concluído" || task.status === "Finalizado"
   );
   const progressPercentage = Math.round(
     (completedTasks.length / serviceNotes.length) * 100
@@ -136,7 +136,10 @@ export default function HomeScreen() {
 
     // Verifica se a nota anterior foi concluída
     const previousNote = serviceNotes[noteIndex - 1];
-    return previousNote.status === "Concluído";
+    return (
+      previousNote.status === "Concluído" ||
+      previousNote.status === "Finalizado"
+    );
   };
 
   const handleNotePress = (noteId: string) => {
@@ -284,7 +287,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 key={task.id}
                 className={`rounded-2xl p-5 shadow-sm mb-4 ${
-                  task.status === "Concluído"
+                  task.status === "Concluído" || task.status === "Finalizado"
                     ? "bg-green-50 border border-green-200"
                     : !canAccessNote(task.id)
                     ? "bg-gray-100 border border-gray-300 opacity-60"
@@ -295,14 +298,16 @@ export default function HomeScreen() {
                 <View className="flex-row items-start">
                   <View
                     className={`w-6 h-6 rounded-full border-2 mr-4 mt-1 items-center justify-center ${
-                      task.status === "Concluído"
+                      task.status === "Concluído" ||
+                      task.status === "Finalizado"
                         ? "bg-green-500 border-green-500"
                         : task.status === "Em Andamento"
                         ? "bg-blue-500 border-blue-500"
                         : "border-gray-300"
                     }`}
                   >
-                    {task.status === "Concluído" && (
+                    {(task.status === "Concluído" ||
+                      task.status === "Finalizado") && (
                       <Ionicons name="checkmark" size={14} color="white" />
                     )}
                     {task.status === "Em Andamento" && (
@@ -319,7 +324,8 @@ export default function HomeScreen() {
                     <View className="flex-row items-start justify-between mb-2">
                       <Text
                         className={`text-base font-semibold flex-1 ${
-                          task.status === "Concluído"
+                          task.status === "Concluído" ||
+                          task.status === "Finalizado"
                             ? "text-green-800"
                             : "text-gray-900"
                         }`}
@@ -328,7 +334,8 @@ export default function HomeScreen() {
                       </Text>
                       <Text
                         className={`text-xs ml-2 ${
-                          task.status === "Concluído"
+                          task.status === "Concluído" ||
+                          task.status === "Finalizado"
                             ? "text-green-600"
                             : "text-gray-500"
                         }`}
@@ -338,7 +345,8 @@ export default function HomeScreen() {
                     </View>
                     <Text
                       className={`text-sm mb-2 leading-5 ${
-                        task.status === "Concluído"
+                        task.status === "Concluído" ||
+                        task.status === "Finalizado"
                           ? "text-green-700"
                           : "text-gray-600"
                       }`}
@@ -347,7 +355,8 @@ export default function HomeScreen() {
                     </Text>
                     <Text
                       className={`text-xs mb-3 ${
-                        task.status === "Concluído"
+                        task.status === "Concluído" ||
+                        task.status === "Finalizado"
                           ? "text-green-600"
                           : "text-gray-500"
                       }`}
@@ -359,12 +368,16 @@ export default function HomeScreen() {
                         name="location"
                         size={14}
                         color={
-                          task.status === "Concluído" ? "#059669" : "#6B7280"
+                          task.status === "Concluído" ||
+                          task.status === "Finalizado"
+                            ? "#059669"
+                            : "#6B7280"
                         }
                       />
                       <Text
                         className={`text-xs ml-2 flex-1 ${
-                          task.status === "Concluído"
+                          task.status === "Concluído" ||
+                          task.status === "Finalizado"
                             ? "text-green-600"
                             : "text-gray-500"
                         }`}
