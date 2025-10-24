@@ -118,6 +118,22 @@ interface NoteFormData {
   clientSignature: string;
 }
 
+// Função para mapear status da API para NoteStatus
+const mapApiStatusToNoteStatus = (apiStatus: string): NoteStatus => {
+  switch (apiStatus) {
+    case "Aberto":
+      return "not_started";
+    case "Em Andamento":
+    case "Iniciado":
+      return "in_progress";
+    case "Concluído":
+    case "Finalizado":
+      return "completed";
+    default:
+      return "not_started";
+  }
+};
+
 export default function NoteDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
@@ -126,7 +142,7 @@ export default function NoteDetailScreen() {
 
   const [note, setNote] = useState(serviceNotes.find((n) => n.id === id));
   const [status, setStatus] = useState<NoteStatus>(
-    (note?.status as NoteStatus) || "not_started"
+    note?.status ? mapApiStatusToNoteStatus(note.status) : "not_started"
   );
   const [startTime, setStartTime] = useState<Date | null>(null);
   const [elapsedTime, setElapsedTime] = useState<string>("00:00:00");
@@ -349,15 +365,44 @@ export default function NoteDetailScreen() {
       }
       // Limpar estado do timer quando finalizar
       setIsTimerRunning(false);
+      setStartTime(null);
       AsyncStorage.removeItem(`timer_${id}`);
     }
 
     setStatus(newStatus);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     // Aqui você salvaria os dados no backend
-    Alert.alert("Sucesso", "Nota salva com sucesso!");
+
+    // Para o mock, resetar a nota para o estado inicial
+    setStatus("not_started");
+    setStartTime(null);
+    setElapsedTime("00:00:00");
+    setIsTimerRunning(false);
+
+    // Limpar dados do formulário
+    const cleanFormData: NoteFormData = {
+      whatWasDone: "",
+      materialsUsed: "",
+      observations: "",
+      attachments: [],
+      clientSignature: "",
+    };
+    setFormData(cleanFormData);
+
+    // Limpar cache
+    try {
+      await AsyncStorage.removeItem(`note_${id}_form_data`);
+      await AsyncStorage.removeItem(`timer_${id}`);
+    } catch (error) {
+      console.error("Erro ao limpar cache:", error);
+    }
+
+    Alert.alert(
+      "Sucesso",
+      "Nota salva com sucesso! A nota foi resetada para teste."
+    );
     router.push("/(tabs)");
   };
 

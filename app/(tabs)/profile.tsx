@@ -148,7 +148,7 @@ export default function ProfileScreen() {
 
         {/* App Version */}
         <View className="items-center pb-8">
-          <Text className="text-xs text-gray-400">Aria - Versão 1.1.0</Text>
+          <Text className="text-xs text-gray-400">Aria - Versão 1.1.1</Text>
         </View>
       </ScrollView>
     </View>
