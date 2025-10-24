@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
+import * as Linking from "expo-linking";
 import * as MediaLibrary from "expo-media-library";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -640,6 +641,28 @@ export default function NoteDetailScreen() {
     saveSignature(signature);
   };
 
+  // Função para abrir Waze com as coordenadas
+  const openWaze = async (latitude: number, longitude: number) => {
+    try {
+      const wazeUrl = `waze://?ll=${latitude},${longitude}&navigate=yes`;
+      const canOpen = await Linking.canOpenURL(wazeUrl);
+
+      if (canOpen) {
+        await Linking.openURL(wazeUrl);
+      } else {
+        // Se o Waze não estiver instalado, abrir no navegador
+        const webUrl = `https://waze.com/ul?ll=${latitude},${longitude}&navigate=yes`;
+        await Linking.openURL(webUrl);
+      }
+    } catch (error) {
+      console.error("Erro ao abrir Waze:", error);
+      Alert.alert(
+        "Erro",
+        "Não foi possível abrir o Waze. Verifique se o aplicativo está instalado."
+      );
+    }
+  };
+
   // Função para gerar HTML do Google Maps
   const generateMapHTML = (latitude: number, longitude: number) => {
     return `
@@ -855,11 +878,24 @@ export default function NoteDetailScreen() {
                     />
                   )}
                 </View>
-                <View className="bg-blue-500 px-3 py-1 rounded-full">
+                <TouchableOpacity
+                  onPress={() => {
+                    if (
+                      note.coordinates.latitude &&
+                      note.coordinates.longitude
+                    ) {
+                      openWaze(
+                        note.coordinates.latitude,
+                        note.coordinates.longitude
+                      );
+                    }
+                  }}
+                  className="bg-green-500 px-3 py-1 rounded-full"
+                >
                   <Text className="text-xs font-bold text-white">
-                    🌍 Google Maps via WebView
+                    🧭 Abrir no Waze
                   </Text>
-                </View>
+                </TouchableOpacity>
               </View>
               <View
                 className="rounded-xl overflow-hidden border-2 border-blue-200 bg-gray-100"
@@ -921,8 +957,7 @@ export default function NoteDetailScreen() {
               </View>
               <View className="mt-2 bg-green-50 p-3 rounded-lg border border-green-200">
                 <Text className="text-xs text-green-800 font-medium">
-                  ✅ Este é um Google Maps renderizado via WebView
-                  (HTML/JavaScript)
+                  ✅ Use o botão "Abrir no Waze" para navegação
                 </Text>
                 <Text className="text-xs text-green-600 mt-1">
                   Coordenadas: {note.coordinates.latitude.toFixed(6)},{" "}
