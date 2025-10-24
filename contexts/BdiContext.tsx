@@ -62,11 +62,16 @@ export function BdiProvider({ children }: BdiProviderProps) {
       return;
     }
 
+    if (!user?.id) {
+      setError("ID do usuário não encontrado");
+      return;
+    }
+
     try {
       setIsLoading(true);
       setError(null); // Limpar erro antes de tentar novamente
 
-      const bdiOrders = await bdiService.loadBdi(user.accessToken);
+      const bdiOrders = await bdiService.loadBdi(user.accessToken, user.id);
       setOrders(bdiOrders);
 
       // Salvar no storage

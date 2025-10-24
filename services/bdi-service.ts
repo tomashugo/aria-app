@@ -84,6 +84,20 @@ export interface Order {
   status: Status;
 }
 
+export interface ServiceBasket {
+  id: string;
+  plannedDate: string;
+  accountId: string;
+  contractId: string;
+  createdAt: string;
+  updatedAt: string;
+  orders: Order[];
+}
+
+export interface LoadServiceBasketResponse {
+  serviceBasket: ServiceBasket;
+}
+
 export interface LoadBdiResponse {
   orders: Order[];
 }
@@ -107,31 +121,34 @@ export interface NotInspectedOrderPayload {
 
 export const bdiService = {
   /**
-   * Carrega lista de BDI (ordens de serviço) autenticada
+   * Carrega lista de service basket (ordens de serviço) autenticada
    */
-  async loadBdi(accessToken: string): Promise<Order[]> {
+  async loadBdi(accessToken: string, accountId: string): Promise<Order[]> {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
 
-      const response = await fetch(`${API_BASE_URL}/app/load-bdi`, {
-        method: "GET",
-        headers: {
-          ...DEFAULT_HEADERS,
-          Authorization: `Bearer ${accessToken}`,
-        },
-        signal: controller.signal,
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/app/load-service-basket/${accountId}`,
+        {
+          method: "GET",
+          headers: {
+            ...DEFAULT_HEADERS,
+            Authorization: `Bearer ${accessToken}`,
+          },
+          signal: controller.signal,
+        }
+      );
 
       clearTimeout(timeout);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || "Erro ao carregar BDI");
+        throw new Error(errorData.message || "Erro ao carregar service basket");
       }
 
-      const data: LoadBdiResponse = await response.json();
-      return data.orders;
+      const data: LoadServiceBasketResponse = await response.json();
+      return data.serviceBasket.orders;
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === "AbortError") {
