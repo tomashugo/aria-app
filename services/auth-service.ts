@@ -1,9 +1,15 @@
-// Mock de serviço de autenticação
+// Real authentication service
 export interface User {
   id: string;
   name: string;
   email: string;
-  token: string;
+  accessToken: string;
+  tokenVersion: number;
+  root: boolean;
+  userType: string;
+  contractId: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface LoginCredentials {
@@ -11,56 +17,190 @@ export interface LoginCredentials {
   password: string;
 }
 
-// Credenciais mock
-const MOCK_CREDENTIALS = {
-  email: "tomas.hugo@gmail.com",
-  password: "lalala123",
-};
+import { API_BASE_URL, API_TIMEOUT, DEFAULT_HEADERS } from "../config/api";
 
-// Usuário mock
-const MOCK_USER: User = {
-  id: "1",
-  name: "Tomas Hugo",
-  email: "tomas.hugo@gmail.com",
-  token: "mock-jwt-token-123456789",
-};
+interface LoginResponse {
+  accessToken: string;
+}
 
-// Simular delay de rede
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+interface LoadAccountResponse {
+  id: string;
+  name: string;
+  email: string;
+  tokenVersion: number;
+  accessToken: null;
+  root: boolean;
+  userType: string;
+  contractId: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export const authService = {
   /**
-   * Realiza login com credenciais mock
+   * Realiza login com credenciais reais
    */
   async login(credentials: LoginCredentials): Promise<User> {
-    // Simular delay de rede
-    await delay(1000);
+    try {
+      // 1. Fazer login para obter o access token
+      const loginController = new AbortController();
+      const loginTimeout = setTimeout(
+        () => loginController.abort(),
+        API_TIMEOUT
+      );
 
-    // Validar credenciais
-    if (
-      credentials.email === MOCK_CREDENTIALS.email &&
-      credentials.password === MOCK_CREDENTIALS.password
-    ) {
-      return MOCK_USER;
+      const loginResponse = await fetch(`${API_BASE_URL}/login`, {
+        method: "POST",
+        headers: DEFAULT_HEADERS,
+        body: JSON.stringify(credentials),
+        signal: loginController.signal,
+      });
+
+      clearTimeout(loginTimeout);
+
+      if (!loginResponse.ok) {
+        const errorData = await loginResponse.json().catch(() => ({}));
+        throw new Error(errorData.message || "Erro ao fazer login");
+      }
+
+      const loginData: LoginResponse = await loginResponse.json();
+
+      // 2. Carregar dados da conta usando o access token
+      const accountController = new AbortController();
+      const accountTimeout = setTimeout(
+        () => accountController.abort(),
+        API_TIMEOUT
+      );
+
+      const accountResponse = await fetch(`${API_BASE_URL}/load-account`, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${loginData.accessToken}`,
+        },
+        signal: accountController.signal,
+      });
+
+      clearTimeout(accountTimeout);
+
+      if (!accountResponse.ok) {
+        throw new Error("Erro ao carregar dados da conta");
+      }
+
+      const accountData: LoadAccountResponse = await accountResponse.json();
+
+      // 3. Validar se o usuário é OPERATIONAL
+      if (accountData.userType !== "OPERATIONAL") {
+        throw new Error(
+          "Acesso negado. Apenas usuários operacionais podem acessar o sistema."
+        );
+      }
+
+      // 4. Retornar dados do usuário com o access token
+      return {
+        id: accountData.id,
+        name: accountData.name,
+        email: accountData.email,
+        accessToken: loginData.accessToken,
+        tokenVersion: accountData.tokenVersion,
+        root: accountData.root,
+        userType: accountData.userType,
+        contractId: accountData.contractId,
+        createdAt: accountData.createdAt,
+        updatedAt: accountData.updatedAt,
+      };
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
     }
+  },
 
-    throw new Error("Email ou senha inválidos");
+  /**
+   * Carrega dados da conta usando o access token
+   */
+  async loadAccount(accessToken: string): Promise<User> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/load-account`, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        throw new Error("Token inválido ou expirado");
+      }
+
+      const accountData: LoadAccountResponse = await response.json();
+
+      return {
+        id: accountData.id,
+        name: accountData.name,
+        email: accountData.email,
+        accessToken: accessToken,
+        tokenVersion: accountData.tokenVersion,
+        root: accountData.root,
+        userType: accountData.userType,
+        contractId: accountData.contractId,
+        createdAt: accountData.createdAt,
+        updatedAt: accountData.updatedAt,
+      };
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error("Erro ao carregar dados da conta");
+    }
   },
 
   /**
    * Realiza logout
    */
   async logout(): Promise<void> {
-    // Simular delay de rede
-    await delay(500);
     // Em um cenário real, aqui faria a chamada para invalidar o token no backend
+    // Por enquanto, apenas limpa o token local
   },
 
   /**
-   * Valida token (mock)
+   * Valida token verificando com o backend
    */
   async validateToken(token: string): Promise<boolean> {
-    await delay(300);
-    return token === MOCK_USER.token;
+    try {
+      await this.loadAccount(token);
+      return true;
+    } catch (error) {
+      return false;
+    }
   },
 };

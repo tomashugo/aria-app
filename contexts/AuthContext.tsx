@@ -19,7 +19,7 @@ interface AuthContextData {
 const AuthContext = createContext<AuthContextData>({} as AuthContextData);
 
 const USER_STORAGE_KEY = "@aria:user";
-const TOKEN_STORAGE_KEY = "@aria:token";
+const TOKEN_STORAGE_KEY = "@aria:accessToken";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -41,15 +41,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const storedToken = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
 
       if (storedUser && storedToken) {
-        const userData: User = JSON.parse(storedUser);
-
-        // Validar token
-        const isValid = await authService.validateToken(storedToken);
-
-        if (isValid) {
+        // Validar token e carregar dados atualizados
+        try {
+          const userData = await authService.loadAccount(storedToken);
           setUser(userData);
-        } else {
-          // Token inválido, limpar storage
+
+          // Atualizar dados do usuário no storage
+          await AsyncStorage.setItem(
+            USER_STORAGE_KEY,
+            JSON.stringify(userData)
+          );
+        } catch (error) {
+          // Token inválido ou expirado, limpar storage
+          console.error("Token inválido:", error);
           await AsyncStorage.multiRemove([USER_STORAGE_KEY, TOKEN_STORAGE_KEY]);
         }
       }
@@ -67,7 +71,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       // Salvar no storage
       await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
-      await AsyncStorage.setItem(TOKEN_STORAGE_KEY, userData.token);
+      await AsyncStorage.setItem(TOKEN_STORAGE_KEY, userData.accessToken);
 
       setUser(userData);
     } catch (error) {
