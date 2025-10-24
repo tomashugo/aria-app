@@ -184,15 +184,9 @@ export default function MapScreen() {
   };
 
   const handleNotePress = (noteId: string) => {
-    if (canAccessNote(noteId)) {
-      router.push(`/note-detail/${noteId}`);
-    } else {
-      Alert.alert(
-        "Ordem de Execução",
-        "As notas devem ser executadas na ordem",
-        [{ text: "OK" }]
-      );
-    }
+    // Apenas mostra o balão no mapa, sem redirecionamento automático
+    // O usuário pode clicar na nota na lista abaixo para acessar os detalhes
+    console.log("Nota clicada no mapa:", noteId);
   };
 
   // Função para escapar strings para uso em JavaScript
@@ -463,7 +457,7 @@ export default function MapScreen() {
       {/* Header */}
       <View className="pt-8 pb-4 px-6 bg-white flex-row items-center justify-between">
         <TouchableOpacity
-          onPress={() => router.push("/(tabs)")}
+          onPress={() => router.back()}
           className="w-10 h-10 bg-black rounded-full items-center justify-center"
         >
           <Ionicons name="arrow-back" size={20} color="white" />
@@ -539,11 +533,8 @@ export default function MapScreen() {
               if (data.type === "markerClick") {
                 handleNotePress(data.noteId);
               } else if (data.type === "lockedNote") {
-                Alert.alert(
-                  "Ordem de Execução",
-                  "As notas devem ser executadas na ordem",
-                  [{ text: "OK" }]
-                );
+                // Apenas log, sem alerta - o balão já mostra as informações
+                console.log("Nota bloqueada clicada:", data.noteId);
               }
             } catch (error) {
               console.error("Erro ao processar mensagem:", error);

@@ -641,7 +641,7 @@ export default function NoteDetailScreen() {
       {/* Header */}
       <View className="bg-white px-6 py-4 flex-row items-center justify-between border-b border-gray-200">
         <TouchableOpacity
-          onPress={() => router.push("/(tabs)")}
+          onPress={() => router.back()}
           className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center"
         >
           <Ionicons name="arrow-back" size={20} color="#374151" />
