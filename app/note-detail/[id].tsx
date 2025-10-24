@@ -706,26 +706,7 @@ export default function NoteDetailScreen() {
                 animation: google.maps.Animation.DROP,
               });
               
-              const infoWindow = new google.maps.InfoWindow({
-                content: \`
-                  <div style="padding: 10px; font-family: -apple-system, sans-serif;">
-                    <strong style="color: #111827; font-size: 14px;">📍 Local de Serviço</strong>
-                    <p style="color: #6B7280; font-size: 12px; margin-top: 4px;">
-                      Lat: ${latitude.toFixed(6)}<br/>
-                      Lng: ${longitude.toFixed(6)}
-                    </p>
-                  </div>
-                \`,
-              });
-              
-              marker.addListener("click", function() {
-                infoWindow.open(map, marker);
-              });
-              
-              // Abrir info window automaticamente
-              setTimeout(function() {
-                infoWindow.open(map, marker);
-              }, 500);
+              // Remover tooltip/info window - manter apenas o pin
             };
             
             window.onerror = function(msg, url, line) {
@@ -734,9 +715,7 @@ export default function NoteDetailScreen() {
             };
           </script>
           <script 
-            src="https://maps.googleapis.com/maps/api/js?key=${
-              process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY
-            }&callback=initMap&libraries=places&v=weekly" 
+            src="https://maps.googleapis.com/maps/api/js?key=${process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY}&callback=initMap&libraries=places&v=weekly" 
             async 
             defer
           ></script>
