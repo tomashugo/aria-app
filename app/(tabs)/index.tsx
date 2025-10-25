@@ -53,7 +53,7 @@ export default function HomeScreen() {
   // Carregar BDI orders automaticamente quando o componente monta
   useEffect(() => {
     if (user && orders.length === 0) {
-      loadBdiOrders();
+      loadBdiOrders(selectedDate);
     }
   }, [user]);
 
@@ -90,7 +90,7 @@ export default function HomeScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await refreshBdiOrders();
+      await refreshBdiOrders(selectedDate);
     } finally {
       setRefreshing(false);
     }
@@ -112,6 +112,12 @@ export default function HomeScreen() {
     "Nov",
     "Dez",
   ];
+
+  // Handle date selection
+  const handleDateSelect = async (date: Date) => {
+    setSelectedDate(date);
+    await loadBdiOrders(date);
+  };
 
   const pendingTasks = serviceNotes.filter((task) => task.status === "Aberto");
   const completedTasks = serviceNotes.filter(
@@ -187,26 +193,27 @@ export default function HomeScreen() {
           {Array.from({ length: 7 }, (_, i) => {
             const date = new Date(today);
             date.setDate(today.getDate() - (6 - i)); // 6 dias anteriores + hoje
-            const isToday = date.toDateString() === today.toDateString();
+            const isSelected =
+              date.toDateString() === selectedDate.toDateString();
 
             return (
               <TouchableOpacity
                 key={i}
                 className={`flex-1 items-center py-4 px-2 rounded-xl ${
-                  isToday ? "bg-blue-500" : "bg-gray-100"
+                  isSelected ? "bg-blue-500" : "bg-gray-100"
                 }`}
-                onPress={() => setSelectedDate(date)}
+                onPress={() => handleDateSelect(date)}
               >
                 <Text
                   className={`text-xs font-medium mb-1 ${
-                    isToday ? "text-white" : "text-gray-600"
+                    isSelected ? "text-white" : "text-gray-600"
                   }`}
                 >
                   {dayNames[date.getDay()]}
                 </Text>
                 <Text
                   className={`text-lg font-bold mb-2 ${
-                    isToday ? "text-white" : "text-gray-900"
+                    isSelected ? "text-white" : "text-gray-900"
                   }`}
                 >
                   {date.getDate()}
@@ -283,7 +290,7 @@ export default function HomeScreen() {
                   <Ionicons name="close" size={16} color="#6B7280" />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={loadBdiOrders}
+                  onPress={() => loadBdiOrders(selectedDate)}
                   className="bg-red-100 px-4 py-2 rounded-lg"
                 >
                   <Text className="text-red-800 font-medium">
@@ -433,13 +440,13 @@ export default function HomeScreen() {
             <View className="items-center">
               <Ionicons name="clipboard-outline" size={48} color="#9CA3AF" />
               <Text className="text-gray-600 text-center mt-4">
-                Nenhuma ordem de serviço encontrada
+                Nenhuma nota de serviço para este dia
               </Text>
               <TouchableOpacity
-                onPress={loadBdiOrders}
+                onPress={() => loadBdiOrders(selectedDate)}
                 className="bg-blue-500 px-6 py-3 rounded-lg mt-4"
               >
-                <Text className="text-white font-medium">Carregar BDI</Text>
+                <Text className="text-white font-medium">Tentar novamente</Text>
               </TouchableOpacity>
             </View>
           </View>

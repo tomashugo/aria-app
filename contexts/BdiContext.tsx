@@ -13,8 +13,8 @@ interface BdiContextData {
   orders: Order[];
   isLoading: boolean;
   error: string | null;
-  loadBdiOrders: () => Promise<void>;
-  refreshBdiOrders: () => Promise<void>;
+  loadBdiOrders: (date?: Date) => Promise<void>;
+  refreshBdiOrders: (date?: Date) => Promise<void>;
   updateOrder: (orderId: string, updatedOrder: Order) => Promise<void>;
   clearError: () => void;
 }
@@ -56,7 +56,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
-  async function loadBdiOrders() {
+  async function loadBdiOrders(date?: Date) {
     if (!user?.accessToken) {
       setError("Usuário não autenticado");
       return;
@@ -71,7 +71,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
       setIsLoading(true);
       setError(null); // Limpar erro antes de tentar novamente
 
-      const bdiOrders = await bdiService.loadBdi(user.accessToken, user.id);
+      const bdiOrders = await bdiService.loadBdi(
+        user.accessToken,
+        user.id,
+        date
+      );
       setOrders(bdiOrders);
 
       // Salvar no storage
@@ -99,8 +103,8 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
-  async function refreshBdiOrders() {
-    await loadBdiOrders();
+  async function refreshBdiOrders(date?: Date) {
+    await loadBdiOrders(date);
   }
 
   async function updateOrder(orderId: string, updatedOrder: Order) {

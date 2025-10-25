@@ -95,7 +95,7 @@ export interface ServiceBasket {
 }
 
 export interface LoadServiceBasketResponse {
-  serviceBasket: ServiceBasket;
+  serviceBasket: ServiceBasket | null;
 }
 
 export interface LoadBdiResponse {
@@ -123,22 +123,55 @@ export const bdiService = {
   /**
    * Carrega lista de service basket (ordens de serviço) autenticada
    */
-  async loadBdi(accessToken: string, accountId: string): Promise<Order[]> {
+  async loadBdi(
+    accessToken: string,
+    accountId: string,
+    date?: Date
+  ): Promise<Order[]> {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
 
-      const response = await fetch(
-        `${API_BASE_URL}/app/load-service-basket/${accountId}`,
-        {
-          method: "GET",
-          headers: {
-            ...DEFAULT_HEADERS,
-            Authorization: `Bearer ${accessToken}`,
-          },
-          signal: controller.signal,
+      // Format date as YYYY-MM-DD if provided
+      // Use local date to avoid timezone issues
+      const formatDate = (d: Date) => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+
+      // Determine which endpoint to use based on date
+      let endpoint: string;
+      if (!date) {
+        // No date provided, use current endpoint for today
+        endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+      } else {
+        // Check if the date is today
+        const today = new Date();
+        const isToday =
+          today.getFullYear() === date.getFullYear() &&
+          today.getMonth() === date.getMonth() &&
+          today.getDate() === date.getDate();
+
+        if (isToday) {
+          // Use current endpoint for today
+          endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+        } else {
+          // Use new endpoint for past dates
+          const plannedDate = formatDate(date);
+          endpoint = `${API_BASE_URL}/app/load-service-basket-by-date/${plannedDate}`;
         }
-      );
+      }
+
+      const response = await fetch(endpoint, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: controller.signal,
+      });
 
       clearTimeout(timeout);
 
@@ -148,7 +181,13 @@ export const bdiService = {
       }
 
       const data: LoadServiceBasketResponse = await response.json();
-      return data.serviceBasket.orders;
+
+      // Handle case where serviceBasket is null (no data for the date)
+      if (!data.serviceBasket) {
+        return [];
+      }
+
+      return data.serviceBasket.orders || [];
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === "AbortError") {
