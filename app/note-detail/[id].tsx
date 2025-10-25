@@ -211,7 +211,7 @@ export default function NoteDetailScreen() {
         };
         await AsyncStorage.setItem(`timer_${id}`, JSON.stringify(timerData));
       } catch (error) {
-        console.error("Erro ao salvar estado do timer:", error);
+        // Erro silencioso ao salvar estado do timer
       }
     }
   };
@@ -229,7 +229,7 @@ export default function NoteDetailScreen() {
         }
       }
     } catch (error) {
-      console.error("Erro ao carregar estado do timer:", error);
+      // Erro silencioso ao carregar estado do timer
     }
   };
 
@@ -246,7 +246,7 @@ export default function NoteDetailScreen() {
         // Carregar estado do timer
         await loadTimerState();
       } catch (error) {
-        console.error("Erro ao carregar dados do cache:", error);
+        // Erro silencioso ao carregar dados do cache
       }
     };
 
@@ -270,7 +270,7 @@ export default function NoteDetailScreen() {
       const cacheKey = `note_${id}_form_data`;
       await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
     } catch (error) {
-      console.error("Erro ao salvar dados no cache:", error);
+      // Erro silencioso ao salvar dados no cache
     }
   };
 
@@ -436,13 +436,12 @@ export default function NoteDetailScreen() {
         await AsyncStorage.removeItem(`note_${id}_form_data`);
         await AsyncStorage.removeItem(`timer_${id}`);
       } catch (error) {
-        console.error("Erro ao limpar cache:", error);
+        // Erro silencioso ao limpar cache
       }
 
       Alert.alert("Sucesso", "Nota finalizada com sucesso!");
       router.push("/(tabs)");
     } catch (error) {
-      console.error("Erro ao finalizar nota:", error);
       Alert.alert(
         "Erro",
         error instanceof Error ? error.message : "Erro ao finalizar nota"
@@ -501,13 +500,12 @@ export default function NoteDetailScreen() {
                 await AsyncStorage.removeItem(`note_${id}_form_data`);
                 await AsyncStorage.removeItem(`timer_${id}`);
               } catch (error) {
-                console.error("Erro ao limpar cache:", error);
+                // Erro silencioso ao limpar cache
               }
 
               Alert.alert("Sucesso", "Nota marcada como não inspecionada!");
               router.push("/(tabs)");
             } catch (error) {
-              console.error("Erro ao marcar como não inspecionada:", error);
               Alert.alert(
                 "Erro",
                 error instanceof Error
@@ -655,7 +653,6 @@ export default function NoteDetailScreen() {
         await Linking.openURL(webUrl);
       }
     } catch (error) {
-      console.error("Erro ao abrir Waze:", error);
       Alert.alert(
         "Erro",
         "Não foi possível abrir o Waze. Verifique se o aplicativo está instalado."
@@ -733,7 +730,7 @@ export default function NoteDetailScreen() {
             };
             
             window.onerror = function(msg, url, line) {
-              console.error('Erro no mapa:', msg, 'na linha', line);
+              // Erro silencioso no mapa
               return false;
             };
           </script>
@@ -775,7 +772,7 @@ export default function NoteDetailScreen() {
         </Text>
         <Text className="text-gray-600 text-center mb-6">{error}</Text>
         <TouchableOpacity
-          onPress={loadBdiOrders}
+          onPress={() => loadBdiOrders()}
           className="bg-blue-500 px-6 py-3 rounded-lg"
         >
           <Text className="text-white font-medium">Tentar novamente</Text>
@@ -939,7 +936,7 @@ export default function NoteDetailScreen() {
                   }}
                   onError={(syntheticEvent) => {
                     const { nativeEvent } = syntheticEvent;
-                    console.error("WebView error:", nativeEvent);
+                    // Erro silencioso do WebView
                     setIsMapLoading(false);
                     Alert.alert(
                       "Erro ao carregar mapa",
@@ -948,7 +945,7 @@ export default function NoteDetailScreen() {
                   }}
                   onHttpError={(syntheticEvent) => {
                     const { nativeEvent } = syntheticEvent;
-                    console.warn("WebView HTTP error:", nativeEvent.statusCode);
+                    // Erro silencioso do WebView HTTP
                   }}
                   onMessage={(event) => {
                     // Mensagens do WebView podem ser processadas aqui se necessário

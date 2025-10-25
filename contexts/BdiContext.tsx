@@ -53,7 +53,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
         setOrders(parsedOrders);
       }
     } catch (error) {
-      console.error("Erro ao carregar BDI do storage:", error);
+      // Erro silencioso ao carregar do storage
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +84,6 @@ export function BdiProvider({ children }: BdiProviderProps) {
       // Salvar no storage
       await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
     } catch (error) {
-      console.error("Erro ao carregar BDI:", error);
       const errorMessage =
         error instanceof Error ? error.message : "Erro ao carregar BDI";
       setError(errorMessage);
@@ -99,7 +98,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
           setError(null);
         }
       } catch (cacheError) {
-        console.error("Erro ao carregar do cache:", cacheError);
+        // Erro silencioso ao carregar do cache
       }
     } finally {
       setIsLoading(false);
@@ -125,8 +124,6 @@ export function BdiProvider({ children }: BdiProviderProps) {
       await AsyncStorage.removeItem(BDI_STORAGE_KEY);
       setOrders([]); // Limpar orders atuais
 
-      console.log("🔄 Carregando service basket do dia atual...");
-
       // Carregar service basket do dia atual usando o endpoint específico
       const bdiOrders = await bdiService.loadBdi(
         user.accessToken,
@@ -134,13 +131,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
         // Não passar data para usar o endpoint do dia atual
       );
 
-      console.log("✅ Service basket carregado:", bdiOrders.length, "notas");
       setOrders(bdiOrders);
 
       // Salvar no storage
       await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
     } catch (error) {
-      console.error("❌ Erro ao carregar service basket do dia atual:", error);
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -172,7 +167,6 @@ export function BdiProvider({ children }: BdiProviderProps) {
         JSON.stringify(updatedOrders)
       );
     } catch (error) {
-      console.error("Erro ao atualizar ordem:", error);
       throw error;
     }
   }
@@ -185,9 +179,8 @@ export function BdiProvider({ children }: BdiProviderProps) {
     try {
       await AsyncStorage.removeItem(BDI_STORAGE_KEY);
       setOrders([]);
-      console.log("🗑️ Cache limpo com sucesso");
     } catch (error) {
-      console.error("Erro ao limpar cache:", error);
+      // Erro silencioso ao limpar cache
     }
   }
 

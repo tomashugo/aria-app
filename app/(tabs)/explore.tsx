@@ -83,25 +83,16 @@ export default function MapScreen() {
   // Mapear orders para serviceNotes
   const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
 
-  // Debug: Log quando orders mudam
-  useEffect(() => {
-    console.log("📊 Orders atualizadas:", orders.length, "notas");
-    console.log("🗺️ Service notes mapeadas:", serviceNotes.length, "notas");
-  }, [orders, serviceNotes]);
 
   useEffect(() => {
     getCurrentLocation();
     // Carregar service basket do dia atual se ainda não foram carregados
     if (orders.length === 0 && !isLoading) {
-      console.log(
-        "🚀 Iniciando carregamento do service basket do dia atual..."
-      );
       loadServiceBasketToday();
     }
   }, []);
 
   const handleRefreshData = async () => {
-    console.log("🔄 Forçando recarregamento dos dados...");
     await clearCache();
     await loadServiceBasketToday();
   };
@@ -143,7 +134,7 @@ export default function MapScreen() {
         }, 1000);
       }
     } catch (error) {
-      console.error("Erro ao obter localização:", error);
+      // Erro silencioso ao obter localização
     }
   };
 
@@ -192,7 +183,6 @@ export default function MapScreen() {
   const handleNotePress = (noteId: string) => {
     // Apenas mostra o balão no mapa, sem redirecionamento automático
     // O usuário pode clicar na nota na lista abaixo para acessar os detalhes
-    console.log("Nota clicada no mapa:", noteId);
   };
 
   // Função para escapar strings para uso em JavaScript
@@ -445,7 +435,7 @@ export default function MapScreen() {
                   map.setZoom(currentZoom + data.delta);
                 }
               } catch (e) {
-                console.error('Erro ao processar mensagem:', e);
+                // Erro silencioso ao processar mensagem
               }
             });
           </script>
@@ -582,7 +572,7 @@ export default function MapScreen() {
           }}
           onError={(syntheticEvent) => {
             const { nativeEvent } = syntheticEvent;
-            console.error("WebView error:", nativeEvent);
+            // Erro silencioso do WebView
             setIsMapLoading(false);
           }}
           onMessage={(event) => {
@@ -593,10 +583,9 @@ export default function MapScreen() {
                 handleNotePress(data.noteId);
               } else if (data.type === "lockedNote") {
                 // Apenas log, sem alerta - o balão já mostra as informações
-                console.log("Nota bloqueada clicada:", data.noteId);
               }
             } catch (error) {
-              console.error("Erro ao processar mensagem:", error);
+              // Erro silencioso ao processar mensagem
             }
           }}
         />

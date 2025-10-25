@@ -55,12 +55,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
           );
         } catch (error) {
           // Token inválido ou expirado, limpar storage
-          console.error("Token inválido:", error);
           await AsyncStorage.multiRemove([USER_STORAGE_KEY, TOKEN_STORAGE_KEY]);
         }
       }
     } catch (error) {
-      console.error("Erro ao carregar usuário:", error);
       await AsyncStorage.multiRemove([USER_STORAGE_KEY, TOKEN_STORAGE_KEY]);
     } finally {
       setIsLoading(false);
@@ -90,7 +88,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       setUser(null);
     } catch (error) {
-      console.error("Erro ao fazer logout:", error);
       // Mesmo com erro, limpar usuário local
       await AsyncStorage.multiRemove([USER_STORAGE_KEY, TOKEN_STORAGE_KEY]);
       setUser(null);
@@ -102,7 +99,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       await storageService.clearAllData();
       setUser(null);
     } catch (error) {
-      console.error("Erro ao limpar dados:", error);
       throw error;
     }
   }

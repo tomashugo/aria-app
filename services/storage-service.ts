@@ -29,12 +29,8 @@ export const storageService = {
       // Remover todas as chaves relacionadas ao Aria
       if (ariaKeys.length > 0) {
         await AsyncStorage.multiRemove(ariaKeys);
-        console.log("Dados do app limpos:", ariaKeys);
       }
-
-      console.log("✅ Todos os dados do app foram limpos com sucesso!");
     } catch (error) {
-      console.error("❌ Erro ao limpar dados do app:", error);
       throw new Error("Erro ao limpar dados do app");
     }
   },
@@ -45,9 +41,7 @@ export const storageService = {
   async clearBdiData(): Promise<void> {
     try {
       await AsyncStorage.removeItem(STORAGE_KEYS.BDI_ORDERS);
-      console.log("✅ Dados do BDI limpos com sucesso!");
     } catch (error) {
-      console.error("❌ Erro ao limpar dados do BDI:", error);
       throw new Error("Erro ao limpar dados do BDI");
     }
   },
@@ -61,9 +55,7 @@ export const storageService = {
         STORAGE_KEYS.USER,
         STORAGE_KEYS.ACCESS_TOKEN,
       ]);
-      console.log("✅ Dados de autenticação limpos com sucesso!");
     } catch (error) {
-      console.error("❌ Erro ao limpar dados de autenticação:", error);
       throw new Error("Erro ao limpar dados de autenticação");
     }
   },
@@ -80,10 +72,8 @@ export const storageService = {
 
       if (formKeys.length > 0) {
         await AsyncStorage.multiRemove(formKeys);
-        console.log("✅ Dados de formulários e timers limpos:", formKeys);
       }
     } catch (error) {
-      console.error("❌ Erro ao limpar dados de formulários:", error);
       throw new Error("Erro ao limpar dados de formulários");
     }
   },
@@ -101,15 +91,13 @@ export const storageService = {
           key.startsWith("note_")
       );
 
-      console.log("📋 Chaves encontradas no AsyncStorage:");
+      // Lista chaves encontradas no AsyncStorage
       for (const key of ariaKeys) {
         const value = await AsyncStorage.getItem(key);
-        console.log(
-          `  ${key}: ${value ? "✅ (dados presentes)" : "❌ (vazio)"}`
-        );
+        // Verificação silenciosa das chaves
       }
     } catch (error) {
-      console.error("❌ Erro ao listar dados:", error);
+      // Erro silencioso ao listar dados
     }
   },
 };
