@@ -123,9 +123,10 @@ export default function HomeScreen() {
   const completedTasks = serviceNotes.filter(
     (task) => task.status === "Concluído" || task.status === "Finalizado"
   );
-  const progressPercentage = Math.round(
-    (completedTasks.length / serviceNotes.length) * 100
-  );
+  const progressPercentage =
+    serviceNotes.length > 0
+      ? Math.round((completedTasks.length / serviceNotes.length) * 100)
+      : 0;
 
   const getPriorityColor = (priority: number) => {
     if (priority >= 60) {
@@ -256,13 +257,15 @@ export default function HomeScreen() {
                 </Text>
               </View>
             </View>
-            <View className="items-center ml-4">
-              <View className="w-14 h-14 rounded-full border-4 border-red-200 items-center justify-center">
-                <Text className="text-sm font-bold text-red-500">
-                  {progressPercentage}%
-                </Text>
+            {serviceNotes.length > 0 && (
+              <View className="items-center ml-4">
+                <View className="w-14 h-14 rounded-full border-4 border-red-200 items-center justify-center">
+                  <Text className="text-sm font-bold text-red-500">
+                    {progressPercentage}%
+                  </Text>
+                </View>
               </View>
-            </View>
+            )}
           </View>
         </View>
 
