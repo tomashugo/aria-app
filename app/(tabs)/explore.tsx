@@ -39,7 +39,14 @@ interface ServiceNote {
 export default function MapScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { orders, isLoading, error, loadBdiOrders, clearError } = useBdi();
+  const {
+    orders,
+    isLoading,
+    error,
+    loadServiceBasketToday,
+    clearError,
+    clearCache,
+  } = useBdi();
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
@@ -76,13 +83,28 @@ export default function MapScreen() {
   // Mapear orders para serviceNotes
   const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
 
+  // Debug: Log quando orders mudam
+  useEffect(() => {
+    console.log("📊 Orders atualizadas:", orders.length, "notas");
+    console.log("🗺️ Service notes mapeadas:", serviceNotes.length, "notas");
+  }, [orders, serviceNotes]);
+
   useEffect(() => {
     getCurrentLocation();
-    // Carregar BDI orders se ainda não foram carregados
+    // Carregar service basket do dia atual se ainda não foram carregados
     if (orders.length === 0 && !isLoading) {
-      loadBdiOrders();
+      console.log(
+        "🚀 Iniciando carregamento do service basket do dia atual..."
+      );
+      loadServiceBasketToday();
     }
   }, []);
+
+  const handleRefreshData = async () => {
+    console.log("🔄 Forçando recarregamento dos dados...");
+    await clearCache();
+    await loadServiceBasketToday();
+  };
 
   const getCurrentLocation = async () => {
     try {
@@ -472,7 +494,7 @@ export default function MapScreen() {
             <Text className="text-white font-medium text-center">Fechar</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={loadBdiOrders}
+            onPress={loadServiceBasketToday}
             className="bg-blue-500 px-6 py-3 rounded-lg flex-1"
           >
             <Text className="text-white font-medium text-center">
@@ -500,7 +522,12 @@ export default function MapScreen() {
           </Text>
           <Text className="text-xs text-gray-600">{user?.name}</Text>
         </View>
-        <View className="w-10" />
+        <TouchableOpacity
+          onPress={handleRefreshData}
+          className="w-10 h-10 bg-blue-500 rounded-full items-center justify-center"
+        >
+          <Ionicons name="refresh" size={20} color="white" />
+        </TouchableOpacity>
       </View>
 
       {/* Map */}
@@ -625,10 +652,12 @@ export default function MapScreen() {
                 Nenhuma nota de serviço encontrada
               </Text>
               <TouchableOpacity
-                onPress={loadBdiOrders}
+                onPress={loadServiceBasketToday}
                 className="bg-blue-500 px-6 py-3 rounded-lg mt-4"
               >
-                <Text className="text-white font-medium">Carregar BDI</Text>
+                <Text className="text-white font-medium">
+                  Carregar Service Basket
+                </Text>
               </TouchableOpacity>
             </View>
           ) : (

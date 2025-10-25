@@ -14,9 +14,11 @@ interface BdiContextData {
   isLoading: boolean;
   error: string | null;
   loadBdiOrders: (date?: Date) => Promise<void>;
+  loadServiceBasketToday: () => Promise<void>;
   refreshBdiOrders: (date?: Date) => Promise<void>;
   updateOrder: (orderId: string, updatedOrder: Order) => Promise<void>;
   clearError: () => void;
+  clearCache: () => Promise<void>;
 }
 
 const BdiContext = createContext<BdiContextData>({} as BdiContextData);
@@ -36,7 +38,8 @@ export function BdiProvider({ children }: BdiProviderProps) {
   // Carregar dados do BDI do storage ao inicializar
   useEffect(() => {
     if (isAuthenticated && user) {
-      loadStoredBdiOrders();
+      // Não carregar dados antigos automaticamente
+      // Deixar que o componente explore.tsx chame loadServiceBasketToday()
     }
   }, [isAuthenticated, user]);
 
@@ -103,6 +106,54 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
+  async function loadServiceBasketToday() {
+    if (!user?.accessToken) {
+      setError("Usuário não autenticado");
+      return;
+    }
+
+    if (!user?.id) {
+      setError("ID do usuário não encontrado");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Limpar dados antigos do storage para forçar carregamento fresco
+      await AsyncStorage.removeItem(BDI_STORAGE_KEY);
+      setOrders([]); // Limpar orders atuais
+
+      console.log("🔄 Carregando service basket do dia atual...");
+
+      // Carregar service basket do dia atual usando o endpoint específico
+      const bdiOrders = await bdiService.loadBdi(
+        user.accessToken,
+        user.id
+        // Não passar data para usar o endpoint do dia atual
+      );
+
+      console.log("✅ Service basket carregado:", bdiOrders.length, "notas");
+      setOrders(bdiOrders);
+
+      // Salvar no storage
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
+    } catch (error) {
+      console.error("❌ Erro ao carregar service basket do dia atual:", error);
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : "Erro ao carregar service basket";
+      setError(errorMessage);
+
+      // Não tentar carregar dados do cache para evitar dados antigos
+      setOrders([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   async function refreshBdiOrders(date?: Date) {
     await loadBdiOrders(date);
   }
@@ -130,6 +181,16 @@ export function BdiProvider({ children }: BdiProviderProps) {
     setError(null);
   }
 
+  async function clearCache() {
+    try {
+      await AsyncStorage.removeItem(BDI_STORAGE_KEY);
+      setOrders([]);
+      console.log("🗑️ Cache limpo com sucesso");
+    } catch (error) {
+      console.error("Erro ao limpar cache:", error);
+    }
+  }
+
   return (
     <BdiContext.Provider
       value={{
@@ -137,9 +198,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
         isLoading,
         error,
         loadBdiOrders,
+        loadServiceBasketToday,
         refreshBdiOrders,
         updateOrder,
         clearError,
+        clearCache,
       }}
     >
       {children}
