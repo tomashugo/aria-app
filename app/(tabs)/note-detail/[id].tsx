@@ -20,13 +20,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
-import { useAuth } from "../../contexts/AuthContext";
-import { useBdi } from "../../contexts/BdiContext";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useBdi } from "../../../contexts/BdiContext";
 import {
   bdiService,
   FinalizeOrderPayload,
   NotInspectedOrderPayload,
-} from "../../services/bdi-service";
+} from "../../../services/bdi-service";
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -829,7 +829,11 @@ export default function NoteDetailScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 20 }}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Note Info */}
         <View className="bg-white mx-6 mt-6 rounded-2xl p-6 shadow-sm">
           <View className="flex-row items-start justify-between mb-4">
@@ -1231,8 +1235,7 @@ export default function NoteDetailScreen() {
         )}
       </ScrollView>
 
-      {/* Bottom spacing */}
-      <View style={{ height: insets.bottom + 20 }} />
+      {/* Bottom spacing - removed to use full screen */}
 
       {/* Signature Modal */}
       <Modal

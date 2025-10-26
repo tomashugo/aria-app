@@ -44,6 +44,13 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="note-detail/[id]"
+        options={{
+          href: null, // Hide from tab bar
+          tabBarStyle: { display: "none" }, // Hide tab bar completely
+        }}
+      />
     </Tabs>
   );
 }

@@ -83,7 +83,6 @@ export default function MapScreen() {
   // Mapear orders para serviceNotes
   const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
 
-
   useEffect(() => {
     getCurrentLocation();
     // Carregar service basket do dia atual se ainda não foram carregados
