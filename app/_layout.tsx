@@ -6,15 +6,16 @@ import {
 } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "./globals.css";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { BdiProvider } from "@/contexts/BdiContext";
+import { BdiProvider, useBdi } from "@/contexts/BdiContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { storageService } from "@/services/storage-service";
 
 export const unstable_settings = {
   anchor: "(tabs)",
@@ -23,10 +24,41 @@ export const unstable_settings = {
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
   const { isLoading, isAuthenticated } = useAuth();
+  const { hasServiceBasket } = useBdi();
   const segments = useSegments();
   const router = useRouter();
 
-  // Redirecionar baseado no estado de autenticação
+  const checkShiftAndNavigate = useCallback(async () => {
+    // Verificar se o turno já foi iniciado hoje
+    const isShiftStarted = await storageService.isShiftStartedToday();
+
+    if (!isShiftStarted) {
+      // Verificar se existe service basket em cache
+      const hasBasket = await hasServiceBasket();
+
+      if (!hasBasket) {
+        // Não existe service basket, redirecionar para início de turno
+        const currentRoute = segments[0];
+        if (currentRoute !== "shift-start") {
+          router.replace("/shift-start");
+        }
+      } else {
+        // Existe service basket, prosseguir normalmente
+        const currentRoute = segments[0];
+        if (currentRoute !== "(tabs)") {
+          router.replace("/(tabs)");
+        }
+      }
+    } else {
+      // Turno já iniciado, prosseguir normalmente
+      const currentRoute = segments[0];
+      if (currentRoute !== "(tabs)" && currentRoute !== "shift-start") {
+        router.replace("/(tabs)");
+      }
+    }
+  }, [hasServiceBasket, segments, router]);
+
+  // Redirecionar baseado no estado de autenticação e turno
   useEffect(() => {
     if (isLoading) return;
 
@@ -35,11 +67,11 @@ function RootLayoutNav() {
     if (!isAuthenticated && !inAuthGroup) {
       // Redirecionar para login se não autenticado
       router.replace("/login");
-    } else if (isAuthenticated && inAuthGroup) {
-      // Redirecionar para home se já autenticado
-      router.replace("/(tabs)");
+    } else if (isAuthenticated) {
+      // Checar se precisa iniciar turno
+      checkShiftAndNavigate();
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, checkShiftAndNavigate]);
 
   // Mostrar loading enquanto verifica autenticação
   if (isLoading) {
@@ -61,6 +93,13 @@ function RootLayoutNav() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen
             name="login"
+            options={{
+              headerShown: false,
+              gestureEnabled: false,
+            }}
+          />
+          <Stack.Screen
+            name="shift-start"
             options={{
               headerShown: false,
               gestureEnabled: false,

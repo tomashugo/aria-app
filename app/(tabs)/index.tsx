@@ -43,6 +43,7 @@ export default function HomeScreen() {
     isLoading,
     error,
     loadBdiOrders,
+    loadServiceBasketToday,
     refreshBdiOrders,
     clearError,
   } = useBdi();
@@ -50,10 +51,11 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const insets = useSafeAreaInsets();
 
-  // Carregar BDI orders automaticamente quando o componente monta
+  // Carregar service basket após início de turno
   useEffect(() => {
     if (user && orders.length === 0) {
-      loadBdiOrders(selectedDate);
+      // Carregar service basket do dia atual
+      loadServiceBasketToday();
     }
   }, [user]);
 

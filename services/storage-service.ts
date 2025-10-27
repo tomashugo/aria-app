@@ -7,6 +7,8 @@ const STORAGE_KEYS = {
   BDI_ORDERS: "@aria:bdi_orders",
   NOTE_FORM_DATA: "@aria:note_form_data",
   TIMER_DATA: "@aria:timer_data",
+  SHIFT_START_DATE: "@aria:shift_start_date",
+  VEHICLE_PLATE: "@aria:vehicle_plate",
 };
 
 export const storageService = {
@@ -98,6 +100,68 @@ export const storageService = {
       }
     } catch (error) {
       // Erro silencioso ao listar dados
+    }
+  },
+
+  /**
+   * Salva dados de início de turno
+   */
+  async saveShiftData(plate: string, date: string): Promise<void> {
+    try {
+      await AsyncStorage.multiSet([
+        [STORAGE_KEYS.VEHICLE_PLATE, plate],
+        [STORAGE_KEYS.SHIFT_START_DATE, date],
+      ]);
+    } catch (error) {
+      throw new Error("Erro ao salvar dados de turno");
+    }
+  },
+
+  /**
+   * Recupera dados de turno
+   */
+  async getShiftData(): Promise<{ plate: string | null; date: string | null }> {
+    try {
+      const [plate, date] = await AsyncStorage.multiGet([
+        STORAGE_KEYS.VEHICLE_PLATE,
+        STORAGE_KEYS.SHIFT_START_DATE,
+      ]);
+
+      return {
+        plate: plate[1],
+        date: date[1],
+      };
+    } catch (error) {
+      return { plate: null, date: null };
+    }
+  },
+
+  /**
+   * Limpa dados de turno
+   */
+  async clearShiftData(): Promise<void> {
+    try {
+      await AsyncStorage.multiRemove([
+        STORAGE_KEYS.VEHICLE_PLATE,
+        STORAGE_KEYS.SHIFT_START_DATE,
+      ]);
+    } catch (error) {
+      throw new Error("Erro ao limpar dados de turno");
+    }
+  },
+
+  /**
+   * Verifica se o turno foi iniciado hoje
+   */
+  async isShiftStartedToday(): Promise<boolean> {
+    try {
+      const shiftData = await this.getShiftData();
+      if (!shiftData.date) return false;
+
+      const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+      return shiftData.date === today;
+    } catch (error) {
+      return false;
     }
   },
 };

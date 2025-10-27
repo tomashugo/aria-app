@@ -19,6 +19,7 @@ interface BdiContextData {
   updateOrder: (orderId: string, updatedOrder: Order) => Promise<void>;
   clearError: () => void;
   clearCache: () => Promise<void>;
+  hasServiceBasket: () => Promise<boolean>;
 }
 
 const BdiContext = createContext<BdiContextData>({} as BdiContextData);
@@ -184,6 +185,18 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
+  async function hasServiceBasket(): Promise<boolean> {
+    try {
+      const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+      if (!storedOrders) return false;
+
+      const parsedOrders: Order[] = JSON.parse(storedOrders);
+      return parsedOrders.length > 0;
+    } catch (error) {
+      return false;
+    }
+  }
+
   return (
     <BdiContext.Provider
       value={{
@@ -196,6 +209,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
         updateOrder,
         clearError,
         clearCache,
+        hasServiceBasket,
       }}
     >
       {children}
