@@ -7,15 +7,16 @@ import React, {
   useState,
 } from "react";
 import { bdiService, Order } from "../services/bdi-service";
+import { storageService } from "../services/storage-service";
 import { useAuth } from "./AuthContext";
 
 interface BdiContextData {
   orders: Order[];
   isLoading: boolean;
   error: string | null;
-  loadBdiOrders: (date?: Date) => Promise<void>;
-  loadServiceBasketToday: () => Promise<void>;
-  refreshBdiOrders: (date?: Date) => Promise<void>;
+  loadBdiOrders: (date?: Date, carPlate?: string) => Promise<void>;
+  loadServiceBasketToday: (carPlate?: string) => Promise<void>;
+  refreshBdiOrders: (date?: Date, carPlate?: string) => Promise<void>;
   updateOrder: (orderId: string, updatedOrder: Order) => Promise<void>;
   clearError: () => void;
   clearCache: () => Promise<void>;
@@ -60,7 +61,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
-  async function loadBdiOrders(date?: Date) {
+  async function loadBdiOrders(date?: Date, carPlate?: string) {
     if (!user?.accessToken) {
       setError("Usuário não autenticado");
       return;
@@ -78,7 +79,8 @@ export function BdiProvider({ children }: BdiProviderProps) {
       const bdiOrders = await bdiService.loadBdi(
         user.accessToken,
         user.id,
-        date
+        date,
+        carPlate
       );
       setOrders(bdiOrders);
 
@@ -106,7 +108,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
-  async function loadServiceBasketToday() {
+  async function loadServiceBasketToday(carPlate?: string) {
     if (!user?.accessToken) {
       setError("Usuário não autenticado");
       return;
@@ -121,6 +123,13 @@ export function BdiProvider({ children }: BdiProviderProps) {
       setIsLoading(true);
       setError(null);
 
+      // Se carPlate não foi fornecido, tentar recuperar do storage
+      let plateToUse = carPlate;
+      if (!plateToUse) {
+        const shiftData = await storageService.getShiftData();
+        plateToUse = shiftData.plate || undefined;
+      }
+
       // Limpar dados antigos do storage para forçar carregamento fresco
       await AsyncStorage.removeItem(BDI_STORAGE_KEY);
       setOrders([]); // Limpar orders atuais
@@ -128,8 +137,9 @@ export function BdiProvider({ children }: BdiProviderProps) {
       // Carregar service basket do dia atual usando o endpoint específico
       const bdiOrders = await bdiService.loadBdi(
         user.accessToken,
-        user.id
-        // Não passar data para usar o endpoint do dia atual
+        user.id,
+        undefined, // Não passar data para usar o endpoint do dia atual
+        plateToUse
       );
 
       setOrders(bdiOrders);
@@ -150,8 +160,8 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
-  async function refreshBdiOrders(date?: Date) {
-    await loadBdiOrders(date);
+  async function refreshBdiOrders(date?: Date, carPlate?: string) {
+    await loadBdiOrders(date, carPlate);
   }
 
   async function updateOrder(orderId: string, updatedOrder: Order) {

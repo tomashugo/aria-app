@@ -126,7 +126,8 @@ export const bdiService = {
   async loadBdi(
     accessToken: string,
     accountId: string,
-    date?: Date
+    date?: Date,
+    carPlate?: string
   ): Promise<Order[]> {
     try {
       const controller = new AbortController();
@@ -141,11 +142,16 @@ export const bdiService = {
         return `${year}-${month}-${day}`;
       };
 
-      // Determine which endpoint to use based on date
+      // Determine which endpoint to use based on date and car plate
       let endpoint: string;
       if (!date) {
         // No date provided, use current endpoint for today
-        endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+        if (carPlate) {
+          // Include car plate in endpoint
+          endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}/${carPlate}`;
+        } else {
+          endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+        }
       } else {
         // Check if the date is today
         const today = new Date();
@@ -156,7 +162,12 @@ export const bdiService = {
 
         if (isToday) {
           // Use current endpoint for today
-          endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+          if (carPlate) {
+            // Include car plate in endpoint
+            endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}/${carPlate}`;
+          } else {
+            endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+          }
         } else {
           // Use new endpoint for past dates
           const plannedDate = formatDate(date);

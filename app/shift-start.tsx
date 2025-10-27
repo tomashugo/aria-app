@@ -11,11 +11,13 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBdi } from "../contexts/BdiContext";
 import { storageService } from "../services/storage-service";
 
 export default function ShiftStartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { loadServiceBasketToday } = useBdi();
   const [plate, setPlate] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -78,6 +80,24 @@ export default function ShiftStartScreen() {
     setError("");
 
     try {
+      // Load service basket with car plate
+      await loadServiceBasketToday(plate);
+
+      // Get the orders from AsyncStorage to check if basket was loaded
+      const AsyncStorage =
+        require("@react-native-async-storage/async-storage").default;
+      const storedOrders = await AsyncStorage.getItem("@aria:bdi_orders");
+
+      if (!storedOrders || JSON.parse(storedOrders).length === 0) {
+        // No service basket found for this plate
+        setError(
+          "Nenhuma cesta de serviço encontrada para esta placa. Tente outra placa."
+        );
+        setPlate(""); // Clear the plate field
+        setIsLoading(false);
+        return;
+      }
+
       // Save shift data
       const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
       await storageService.saveShiftData(plate, today);
@@ -85,7 +105,10 @@ export default function ShiftStartScreen() {
       // Navigate to main screen
       router.replace("/(tabs)");
     } catch (err) {
-      setError("Erro ao iniciar turno. Tente novamente.");
+      setError(
+        "Nenhuma cesta de serviço encontrada para esta placa. Tente outra placa."
+      );
+      setPlate(""); // Clear the plate field
       setIsLoading(false);
     }
   };
