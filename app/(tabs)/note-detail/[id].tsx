@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
 import * as MediaLibrary from "expo-media-library";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -43,13 +43,14 @@ interface ServiceNote {
   estimatedCost: string | null;
   description: string;
   createdAt: string;
+  note: string | null;
   coordinates: {
     latitude: number | null;
     longitude: number | null;
   };
 }
 
-type NoteStatus = "not_started" | "in_progress" | "completed";
+type NoteStatus = "not_started" | "in_progress" | "completed" | "not_inspected";
 
 interface Attachment {
   uri: string;
@@ -76,6 +77,8 @@ const mapApiStatusToNoteStatus = (apiStatus: string): NoteStatus => {
     case "Concluído":
     case "Finalizado":
       return "completed";
+    case "Não Inspecionado":
+      return "not_inspected";
     default:
       return "not_started";
   }
@@ -107,6 +110,7 @@ export default function NoteDetailScreen() {
       estimatedCost: order.serviceType.estimatedCost,
       description: order.serviceType.name,
       createdAt: order.createdAt,
+      note: order.note,
       coordinates: {
         latitude: order.consumerUnit.latitude,
         longitude: order.consumerUnit.longitude,
@@ -114,17 +118,24 @@ export default function NoteDetailScreen() {
     };
   };
 
-  // Mapear orders para serviceNotes e encontrar a nota atual
-  const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
-  const [note, setNote] = useState<ServiceNote | undefined>(
-    serviceNotes.find((n) => n.id === id)
+  // Mapear orders para serviceNotes e encontrar a nota atual usando useMemo
+  const serviceNotes: ServiceNote[] = useMemo(
+    () => orders.map(mapOrderToServiceNote),
+    [orders]
   );
 
-  // Atualizar nota quando orders mudarem
+  const note = useMemo(
+    () => serviceNotes.find((n) => n.id === id),
+    [serviceNotes, id]
+  );
+
+  // Atualizar status quando a nota mudar
   useEffect(() => {
-    const currentNote = serviceNotes.find((n) => n.id === id);
-    setNote(currentNote);
-  }, [orders, id]);
+    if (note?.status) {
+      const newStatus = mapApiStatusToNoteStatus(note.status);
+      setStatus(newStatus);
+    }
+  }, [note]);
   const [status, setStatus] = useState<NoteStatus>(
     note?.status ? mapApiStatusToNoteStatus(note.status) : "not_started"
   );
@@ -291,6 +302,8 @@ export default function NoteDetailScreen() {
         return "bg-yellow-500";
       case "completed":
         return "bg-green-500";
+      case "not_inspected":
+        return "bg-orange-500";
       default:
         return "bg-gray-500";
     }
@@ -304,6 +317,8 @@ export default function NoteDetailScreen() {
         return "Iniciada";
       case "completed":
         return "Finalizada";
+      case "not_inspected":
+        return "Não Inspecionado";
       default:
         return "Desconhecido";
     }
@@ -320,6 +335,7 @@ export default function NoteDetailScreen() {
   };
 
   const canChangeStatus = (newStatus: NoteStatus) => {
+    if (status === "not_inspected") return false;
     if (status === "not_started" && newStatus === "in_progress") return true;
     if (status === "in_progress" && newStatus === "completed") return true;
     return false;
@@ -397,23 +413,31 @@ export default function NoteDetailScreen() {
       // Call finalizeOrder API
       await bdiService.finalizeOrder(user.accessToken, payload);
 
-      // Try to load updated order, but don't fail if it doesn't work
-      try {
-        const updatedOrder = await bdiService.loadOrder(
-          user.accessToken,
-          id as string
-        );
+      // Update the order status locally without needing to reload from API
+      console.log("🔄 Atualizando status localmente para 'Finalizado'...");
 
-        // Update the specific order in BdiContext
+      // Create updated order with new status
+      const currentOrder = orders.find((order) => order.id === id);
+      if (currentOrder) {
+        const updatedOrder = {
+          ...currentOrder,
+          status: {
+            ...currentOrder.status,
+            name: "Finalizado",
+          },
+          closedAt: new Date().toISOString(),
+          note: formData.observations,
+        };
+
+        console.log("✅ Atualizando ordem local:", updatedOrder.status.name);
         await updateOrder(id as string, updatedOrder);
-      } catch (loadOrderError) {
-        // Fallback: reload the entire BDI list to get updated data
-        try {
-          await loadBdiOrders();
-        } catch (reloadError) {
-          // Continue without updating data
-        }
+      } else {
+        console.log("⚠️ Ordem não encontrada, recarregando lista completa...");
+        await loadBdiOrders();
       }
+
+      // Update local status to reflect the change
+      setStatus("completed");
 
       // Clear form data and timer from AsyncStorage
       const cleanFormData: NoteFormData = {
@@ -479,21 +503,37 @@ export default function NoteDetailScreen() {
 
               await bdiService.notInspectedOrder(user.accessToken, payload);
 
-              // Update the order status locally instead of reloading everything
-              try {
-                const updatedOrder = await bdiService.loadOrder(
-                  user.accessToken,
-                  id as string
+              // Update the order status locally without needing to reload from API
+              console.log(
+                "🔄 Atualizando status localmente para 'Não Inspecionado'..."
+              );
+
+              // Create updated order with new status
+              const currentOrder = orders.find((order) => order.id === id);
+              if (currentOrder) {
+                const updatedOrder = {
+                  ...currentOrder,
+                  status: {
+                    ...currentOrder.status,
+                    name: "Não Inspecionado",
+                  },
+                  note: observation.trim(),
+                };
+
+                console.log(
+                  "✅ Atualizando ordem local:",
+                  updatedOrder.status.name
                 );
                 await updateOrder(id as string, updatedOrder);
-              } catch (loadOrderError) {
-                // Fallback: reload the entire BDI list to get updated data
-                try {
-                  await loadBdiOrders();
-                } catch (reloadError) {
-                  // Continue without updating data
-                }
+              } else {
+                console.log(
+                  "⚠️ Ordem não encontrada, recarregando lista completa..."
+                );
+                await loadBdiOrders();
               }
+
+              // Update local status to reflect the change
+              setStatus("not_inspected");
 
               // Clear cache
               try {
@@ -1065,6 +1105,41 @@ export default function NoteDetailScreen() {
             </View>
           </View>
         </View>
+
+        {/* Not Inspected Section - Only show if status is not_inspected */}
+        {status === "not_inspected" && (
+          <View className="bg-orange-50 mx-6 mt-6 rounded-2xl p-6 shadow-sm border border-orange-200">
+            <View className="flex-row items-center mb-4">
+              <View className="w-10 h-10 bg-orange-500 rounded-full items-center justify-center mr-4">
+                <Ionicons name="close-circle" size={20} color="white" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-lg font-semibold text-orange-800">
+                  Nota Marcada como Não Inspecionada
+                </Text>
+                <Text className="text-orange-600 text-sm">
+                  Esta nota não será executada
+                </Text>
+              </View>
+            </View>
+
+            <View className="bg-white rounded-xl p-4 border border-orange-200">
+              <Text className="text-sm font-medium text-gray-700 mb-2">
+                Motivo registrado:
+              </Text>
+              <Text className="text-gray-900 text-base leading-5">
+                {note?.note || "Motivo não especificado"}
+              </Text>
+            </View>
+
+            <View className="mt-4 bg-orange-100 rounded-lg p-3">
+              <Text className="text-orange-800 text-sm font-medium">
+                ℹ️ Esta nota foi marcada como não inspecionada e não pode mais
+                ser executada.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* Form Section - Only show if status is in_progress or completed */}
         {(status === "in_progress" || status === "completed") && (

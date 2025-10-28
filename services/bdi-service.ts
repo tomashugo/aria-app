@@ -68,6 +68,7 @@ export interface Status {
 export interface Order {
   id: string;
   number: string;
+  seq: number;
   origin: string;
   note: string | null;
   attachments: any[];

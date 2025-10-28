@@ -18,6 +18,7 @@ import { useBdi } from "../../contexts/BdiContext";
 interface ServiceNote {
   id: string;
   number: string;
+  seq: number;
   title: string;
   address: string | null;
   installation: string;
@@ -29,6 +30,7 @@ interface ServiceNote {
   estimatedCost: string | null;
   description: string;
   createdAt: string;
+  note: string | null;
   coordinates: {
     latitude: number | null;
     longitude: number | null;
@@ -64,6 +66,7 @@ export default function HomeScreen() {
     return {
       id: order.id,
       number: order.number,
+      seq: order.seq,
       title: order.serviceType.name,
       address: order.consumerUnit.address,
       installation: order.consumerUnit.installation,
@@ -78,6 +81,7 @@ export default function HomeScreen() {
       estimatedCost: order.serviceType.estimatedCost,
       description: order.serviceType.name,
       createdAt: order.createdAt,
+      note: order.note,
       coordinates: {
         latitude: order.consumerUnit.latitude,
         longitude: order.consumerUnit.longitude,
@@ -85,8 +89,19 @@ export default function HomeScreen() {
     };
   };
 
-  // Mapear orders para serviceNotes
-  const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
+  // Sort orders by seq field and map to serviceNotes
+  const serviceNotes: ServiceNote[] = orders
+    .slice() // Create a copy to avoid mutating the original array
+    .sort((a, b) => a.seq - b.seq) // Sort by seq in ascending order
+    .map(mapOrderToServiceNote);
+
+  // Debug: Log orders when they change
+  useEffect(() => {
+    console.log("📋 Orders atualizados na tela principal:", orders.length);
+    orders.forEach((order) => {
+      console.log(`  - ${order.number}: ${order.status.name}`);
+    });
+  }, [orders]);
 
   // Função para refresh
   const onRefresh = async () => {
@@ -123,7 +138,10 @@ export default function HomeScreen() {
 
   const pendingTasks = serviceNotes.filter((task) => task.status === "Aberto");
   const completedTasks = serviceNotes.filter(
-    (task) => task.status === "Concluído" || task.status === "Finalizado"
+    (task) =>
+      task.status === "Concluído" ||
+      task.status === "Finalizado" ||
+      task.status === "Não Inspecionado"
   );
   const progressPercentage =
     serviceNotes.length > 0

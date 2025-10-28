@@ -30,6 +30,7 @@ interface ServiceNote {
   estimatedCost: string | null;
   description: string;
   createdAt: string;
+  note: string | null;
   coordinates: {
     latitude: number | null;
     longitude: number | null;
@@ -73,6 +74,7 @@ export default function MapScreen() {
       estimatedCost: order.serviceType.estimatedCost,
       description: order.serviceType.name,
       createdAt: order.createdAt,
+      note: order.note,
       coordinates: {
         latitude: order.consumerUnit.latitude,
         longitude: order.consumerUnit.longitude,

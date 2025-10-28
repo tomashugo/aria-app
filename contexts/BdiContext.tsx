@@ -130,10 +130,6 @@ export function BdiProvider({ children }: BdiProviderProps) {
         plateToUse = shiftData.plate || undefined;
       }
 
-      // Limpar dados antigos do storage para forçar carregamento fresco
-      await AsyncStorage.removeItem(BDI_STORAGE_KEY);
-      setOrders([]); // Limpar orders atuais
-
       // Carregar service basket do dia atual usando o endpoint específico
       const bdiOrders = await bdiService.loadBdi(
         user.accessToken,
@@ -153,8 +149,21 @@ export function BdiProvider({ children }: BdiProviderProps) {
           : "Erro ao carregar service basket";
       setError(errorMessage);
 
-      // Não tentar carregar dados do cache para evitar dados antigos
-      setOrders([]);
+      // Tentar carregar dados do cache se houver erro de rede
+      try {
+        const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+        if (storedOrders) {
+          const parsedOrders: Order[] = JSON.parse(storedOrders);
+          setOrders(parsedOrders);
+          // Se conseguimos carregar do cache, limpar o erro
+          setError(null);
+        } else {
+          setOrders([]);
+        }
+      } catch (cacheError) {
+        // Erro silencioso ao carregar do cache
+        setOrders([]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -166,10 +175,18 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
   async function updateOrder(orderId: string, updatedOrder: Order) {
     try {
+      console.log(
+        "🔄 Atualizando ordem:",
+        orderId,
+        "Status:",
+        updatedOrder.status.name
+      );
+
       const updatedOrders = orders.map((order) =>
         order.id === orderId ? updatedOrder : order
       );
 
+      console.log("📝 Orders atualizados:", updatedOrders.length);
       setOrders(updatedOrders);
 
       // Update AsyncStorage
@@ -177,7 +194,10 @@ export function BdiProvider({ children }: BdiProviderProps) {
         BDI_STORAGE_KEY,
         JSON.stringify(updatedOrders)
       );
+
+      console.log("💾 AsyncStorage atualizado com sucesso");
     } catch (error) {
+      console.error("❌ Erro ao atualizar ordem:", error);
       throw error;
     }
   }
