@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../contexts/AuthContext";
-import { storageService } from "../services/storage-service";
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -50,31 +49,6 @@ export default function LoginScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleClearData = async () => {
-    Alert.alert(
-      "Limpar Dados",
-      "Isso irá apagar todos os dados armazenados no app (login, BDI, formulários, etc.). Deseja continuar?",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Limpar",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await storageService.clearAllData();
-              Alert.alert(
-                "Sucesso",
-                "Todos os dados foram limpos com sucesso!"
-              );
-            } catch (error) {
-              Alert.alert("Erro", "Erro ao limpar dados do app");
-            }
-          },
-        },
-      ]
-    );
   };
 
   return (
@@ -163,18 +137,6 @@ export default function LoginScreen() {
               <Text className="text-white font-semibold text-base">Entrar</Text>
             )}
           </TouchableOpacity>
-
-          {/* Clear Data Button - Only for development */}
-          {__DEV__ && (
-            <TouchableOpacity
-              onPress={handleClearData}
-              className="mt-6 py-3 px-4 bg-red-100 rounded-xl border border-red-200"
-            >
-              <Text className="text-center text-red-600 font-medium">
-                🗑️ Limpar Dados do App
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
       </View>
     </KeyboardAvoidingView>
