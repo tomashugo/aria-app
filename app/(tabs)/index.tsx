@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons"
+import { useRouter } from "expo-router"
+import React, { useEffect, useState } from "react"
 import {
   ActivityIndicator,
   Alert,
@@ -9,10 +9,10 @@ import {
   Text,
   TouchableOpacity,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAuth } from "../../contexts/AuthContext";
-import { useBdi } from "../../contexts/BdiContext";
+} from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useAuth } from "../../contexts/AuthContext"
+import { useBdi } from "../../contexts/BdiContext"
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -94,14 +94,6 @@ export default function HomeScreen() {
     .slice() // Create a copy to avoid mutating the original array
     .sort((a, b) => a.seq - b.seq) // Sort by seq in ascending order
     .map(mapOrderToServiceNote);
-
-  // Debug: Log orders when they change
-  useEffect(() => {
-    console.log("📋 Orders atualizados na tela principal:", orders.length);
-    orders.forEach((order) => {
-      console.log(`  - ${order.number}: ${order.status.name}`);
-    });
-  }, [orders]);
 
   // Função para refresh
   const onRefresh = async () => {

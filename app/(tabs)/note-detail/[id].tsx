@@ -414,7 +414,6 @@ export default function NoteDetailScreen() {
       await bdiService.finalizeOrder(user.accessToken, payload);
 
       // Update the order status locally without needing to reload from API
-      console.log("🔄 Atualizando status localmente para 'Finalizado'...");
 
       // Create updated order with new status
       const currentOrder = orders.find((order) => order.id === id);
@@ -429,10 +428,8 @@ export default function NoteDetailScreen() {
           note: formData.observations,
         };
 
-        console.log("✅ Atualizando ordem local:", updatedOrder.status.name);
         await updateOrder(id as string, updatedOrder);
       } else {
-        console.log("⚠️ Ordem não encontrada, recarregando lista completa...");
         await loadBdiOrders();
       }
 
@@ -504,9 +501,6 @@ export default function NoteDetailScreen() {
               await bdiService.notInspectedOrder(user.accessToken, payload);
 
               // Update the order status locally without needing to reload from API
-              console.log(
-                "🔄 Atualizando status localmente para 'Não Inspecionado'..."
-              );
 
               // Create updated order with new status
               const currentOrder = orders.find((order) => order.id === id);
@@ -520,15 +514,8 @@ export default function NoteDetailScreen() {
                   note: observation.trim(),
                 };
 
-                console.log(
-                  "✅ Atualizando ordem local:",
-                  updatedOrder.status.name
-                );
                 await updateOrder(id as string, updatedOrder);
               } else {
-                console.log(
-                  "⚠️ Ordem não encontrada, recarregando lista completa..."
-                );
                 await loadBdiOrders();
               }
 

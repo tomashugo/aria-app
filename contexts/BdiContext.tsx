@@ -27,6 +27,12 @@ const BdiContext = createContext<BdiContextData>({} as BdiContextData);
 
 const BDI_STORAGE_KEY = "@aria:bdi_orders";
 
+// Interface for stored BDI data with plannedDate
+interface StoredBdiData {
+  orders: Order[];
+  plannedDate: string; // Format: YYYY-MM-DD
+}
+
 interface BdiProviderProps {
   children: ReactNode;
 }
@@ -48,11 +54,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
   async function loadStoredBdiOrders() {
     try {
       setIsLoading(true);
-      const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+      const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
 
-      if (storedOrders) {
-        const parsedOrders: Order[] = JSON.parse(storedOrders);
-        setOrders(parsedOrders);
+      if (storedData) {
+        const parsedData: StoredBdiData = JSON.parse(storedData);
+        setOrders(parsedData.orders);
       }
     } catch (error) {
       // Erro silencioso ao carregar do storage
@@ -84,8 +90,27 @@ export function BdiProvider({ children }: BdiProviderProps) {
       );
       setOrders(bdiOrders);
 
-      // Salvar no storage
-      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
+      // Clear any existing errors since API call was successful
+      // (even if empty array - this is normal behavior, not an error)
+      setError(null);
+
+      // Format date for storage (YYYY-MM-DD)
+      const formatDate = (d: Date) => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+
+      // Determine plannedDate for storage
+      const plannedDate = date ? formatDate(date) : formatDate(new Date());
+
+      // Salvar no storage com plannedDate
+      const storageData: StoredBdiData = {
+        orders: bdiOrders,
+        plannedDate: plannedDate,
+      };
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Erro ao carregar BDI";
@@ -93,15 +118,37 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
       // Tentar carregar dados do cache se houver erro de rede
       try {
-        const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
-        if (storedOrders) {
-          const parsedOrders: Order[] = JSON.parse(storedOrders);
-          setOrders(parsedOrders);
-          // Se conseguimos carregar do cache, limpar o erro
-          setError(null);
+        const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+        if (storedData) {
+          const parsedData: StoredBdiData = JSON.parse(storedData);
+
+          // Format requested date for comparison
+          const formatDate = (d: Date) => {
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, "0");
+            const day = String(d.getDate()).padStart(2, "0");
+            return `${year}-${month}-${day}`;
+          };
+
+          const requestedDate = date
+            ? formatDate(date)
+            : formatDate(new Date());
+
+          // Only use cached data if the plannedDate matches the requested date
+          if (parsedData.plannedDate === requestedDate) {
+            setOrders(parsedData.orders);
+            // Se conseguimos carregar do cache, limpar o erro
+            setError(null);
+          } else {
+            // Cached data is for a different date, show empty list
+            // This is normal behavior, not an error
+            setOrders([]);
+            setError(null);
+          }
         }
       } catch (cacheError) {
         // Erro silencioso ao carregar do cache
+        setOrders([]);
       }
     } finally {
       setIsLoading(false);
@@ -140,8 +187,22 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
       setOrders(bdiOrders);
 
-      // Salvar no storage
-      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(bdiOrders));
+      // Format today's date for storage (YYYY-MM-DD)
+      const formatDate = (d: Date) => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+
+      const todayDate = formatDate(new Date());
+
+      // Salvar no storage com plannedDate
+      const storageData: StoredBdiData = {
+        orders: bdiOrders,
+        plannedDate: todayDate,
+      };
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
     } catch (error) {
       const errorMessage =
         error instanceof Error
@@ -151,12 +212,31 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
       // Tentar carregar dados do cache se houver erro de rede
       try {
-        const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
-        if (storedOrders) {
-          const parsedOrders: Order[] = JSON.parse(storedOrders);
-          setOrders(parsedOrders);
-          // Se conseguimos carregar do cache, limpar o erro
-          setError(null);
+        const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+        if (storedData) {
+          const parsedData: StoredBdiData = JSON.parse(storedData);
+
+          // Format today's date for comparison
+          const formatDate = (d: Date) => {
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, "0");
+            const day = String(d.getDate()).padStart(2, "0");
+            return `${year}-${month}-${day}`;
+          };
+
+          const todayDate = formatDate(new Date());
+
+          // Only use cached data if the plannedDate matches today's date
+          if (parsedData.plannedDate === todayDate) {
+            setOrders(parsedData.orders);
+            // Se conseguimos carregar do cache, limpar o erro
+            setError(null);
+          } else {
+            // Cached data is for a different date, show empty list
+            // This is normal behavior, not an error
+            setOrders([]);
+            setError(null);
+          }
         } else {
           setOrders([]);
         }
@@ -175,29 +255,32 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
   async function updateOrder(orderId: string, updatedOrder: Order) {
     try {
-      console.log(
-        "🔄 Atualizando ordem:",
-        orderId,
-        "Status:",
-        updatedOrder.status.name
-      );
-
       const updatedOrders = orders.map((order) =>
         order.id === orderId ? updatedOrder : order
       );
 
-      console.log("📝 Orders atualizados:", updatedOrders.length);
       setOrders(updatedOrders);
 
-      // Update AsyncStorage
-      await AsyncStorage.setItem(
-        BDI_STORAGE_KEY,
-        JSON.stringify(updatedOrders)
-      );
+      // Get current stored data to preserve plannedDate
+      const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+      let plannedDate = new Date().toISOString().split("T")[0]; // Default to today
 
-      console.log("💾 AsyncStorage atualizado com sucesso");
+      if (storedData) {
+        try {
+          const parsedData: StoredBdiData = JSON.parse(storedData);
+          plannedDate = parsedData.plannedDate;
+        } catch (error) {
+          // If parsing fails, use today's date
+        }
+      }
+
+      // Update AsyncStorage with preserved plannedDate
+      const storageData: StoredBdiData = {
+        orders: updatedOrders,
+        plannedDate: plannedDate,
+      };
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
     } catch (error) {
-      console.error("❌ Erro ao atualizar ordem:", error);
       throw error;
     }
   }
@@ -217,11 +300,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
   async function hasServiceBasket(): Promise<boolean> {
     try {
-      const storedOrders = await AsyncStorage.getItem(BDI_STORAGE_KEY);
-      if (!storedOrders) return false;
+      const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+      if (!storedData) return false;
 
-      const parsedOrders: Order[] = JSON.parse(storedOrders);
-      return parsedOrders.length > 0;
+      const parsedData: StoredBdiData = JSON.parse(storedData);
+      return parsedData.orders.length > 0;
     } catch (error) {
       return false;
     }

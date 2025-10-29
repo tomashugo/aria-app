@@ -86,9 +86,23 @@ export default function ShiftStartScreen() {
       // Get the orders from AsyncStorage to check if basket was loaded
       const AsyncStorage =
         require("@react-native-async-storage/async-storage").default;
-      const storedOrders = await AsyncStorage.getItem("@aria:bdi_orders");
+      const storedData = await AsyncStorage.getItem("@aria:bdi_orders");
 
-      if (!storedOrders || JSON.parse(storedOrders).length === 0) {
+      if (!storedData) {
+        // No service basket found for this plate
+        setError(
+          "Nenhuma cesta de serviço encontrada para esta placa. Tente outra placa."
+        );
+        setPlate(""); // Clear the plate field
+        setIsLoading(false);
+        return;
+      }
+
+      // Parse the stored data and check if orders exist
+      const parsedData = JSON.parse(storedData);
+      const orders = parsedData.orders || parsedData; // Handle both old and new format
+
+      if (!orders || orders.length === 0) {
         // No service basket found for this plate
         setError(
           "Nenhuma cesta de serviço encontrada para esta placa. Tente outra placa."
