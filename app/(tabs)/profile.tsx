@@ -1,14 +1,31 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../contexts/AuthContext";
+import { storageService } from "../../services/storage-service";
 
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
+  const [vehiclePlate, setVehiclePlate] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadVehiclePlate();
+  }, []);
+
+  async function loadVehiclePlate() {
+    try {
+      const shiftData = await storageService.getShiftData();
+      if (shiftData.plate) {
+        setVehiclePlate(shiftData.plate);
+      }
+    } catch (error) {
+      // Silently fail if there's no shift data
+    }
+  }
 
   const handleLogout = () => {
     Alert.alert(
@@ -101,6 +118,20 @@ export default function ProfileScreen() {
                 </Text>
               </View>
             </View>
+
+            {vehiclePlate && (
+              <View className="flex-row items-center mt-4">
+                <View className="w-10 h-10 bg-blue-100 rounded-full items-center justify-center">
+                  <Ionicons name="car-outline" size={20} color="#3B82F6" />
+                </View>
+                <View className="ml-3 flex-1">
+                  <Text className="text-xs text-gray-500 mb-1">Veículo</Text>
+                  <Text className="text-base text-gray-900 font-medium">
+                    {vehiclePlate}
+                  </Text>
+                </View>
+              </View>
+            )}
           </View>
         </View>
 
