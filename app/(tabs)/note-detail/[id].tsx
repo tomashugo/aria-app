@@ -9,7 +9,9 @@ import {
   Alert,
   AppState,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -1781,91 +1783,114 @@ export default function NoteDetailScreen() {
             )}
 
             {materialModalStep === "quantity" && (
-              <View className="flex-1 p-6">
-                {selectedMaterial && (
-                  <View className="bg-white rounded-xl p-4 mb-6 border border-gray-200">
-                    <Text className="text-sm text-gray-600 mb-1">Material selecionado:</Text>
-                    <Text className="text-base font-semibold text-gray-900">
-                      {selectedMaterial.name}
+              <KeyboardAvoidingView 
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                className="flex-1"
+                keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+              >
+                <ScrollView 
+                  className="flex-1 p-6"
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={{ flexGrow: 1 }}
+                >
+                  {selectedMaterial && (
+                    <View className="bg-white rounded-xl p-4 mb-6 border border-gray-200">
+                      <Text className="text-sm text-gray-600 mb-1">Material selecionado:</Text>
+                      <Text className="text-base font-semibold text-gray-900">
+                        {selectedMaterial.name}
+                      </Text>
+                      {selectedMaterial.unit && (
+                        <Text className="text-sm text-gray-600 mt-1">
+                          Unidade: {selectedMaterial.unit}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                  
+                  <View className="mb-6">
+                    <Text className="text-sm font-medium text-gray-700 mb-2">
+                      Quantidade *
                     </Text>
-                    {selectedMaterial.unit && (
-                      <Text className="text-sm text-gray-600 mt-1">
+                    <TextInput
+                      value={materialQuantity}
+                      onChangeText={setMaterialQuantity}
+                      placeholder="Digite a quantidade"
+                      keyboardType="decimal-pad"
+                      returnKeyType="done"
+                      blurOnSubmit={true}
+                      onSubmitEditing={() => {
+                        if (materialQuantity && parseFloat(materialQuantity) > 0) {
+                          handleAddMaterial();
+                        }
+                      }}
+                      className="bg-white rounded-xl p-4 text-gray-900 border border-gray-200"
+                      style={{ fontSize: 18 }}
+                    />
+                    {selectedMaterial?.unit && (
+                      <Text className="text-xs text-gray-500 mt-2">
                         Unidade: {selectedMaterial.unit}
                       </Text>
                     )}
                   </View>
-                )}
-                
-                <View className="mb-6">
-                  <Text className="text-sm font-medium text-gray-700 mb-2">
-                    Quantidade *
-                  </Text>
-                  <TextInput
-                    value={materialQuantity}
-                    onChangeText={setMaterialQuantity}
-                    placeholder="Digite a quantidade"
-                    keyboardType="numeric"
-                    className="bg-white rounded-xl p-4 text-gray-900 border border-gray-200"
-                  />
-                  {selectedMaterial?.unit && (
-                    <Text className="text-xs text-gray-500 mt-2">
-                      Unidade: {selectedMaterial.unit}
-                    </Text>
-                  )}
-                </View>
-              </View>
+                </ScrollView>
+              </KeyboardAvoidingView>
             )}
           </View>
 
           {/* Footer */}
-          <View className="bg-white px-6 py-4 border-t border-gray-200">
-            <View className="flex-row space-x-3">
-              {materialModalStep !== "warehouse" && (
-                <TouchableOpacity
-                  onPress={() => {
-                    if (materialModalStep === "quantity") {
-                      setMaterialModalStep("material");
-                      setMaterialQuantity("");
-                    } else if (materialModalStep === "material") {
-                      setMaterialModalStep("warehouse");
-                      setSelectedMaterial(null);
-                    }
-                  }}
-                  className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
-                >
-                  <Text className="text-center font-medium text-gray-700">
-                    Voltar
-                  </Text>
-                </TouchableOpacity>
-              )}
-              {materialModalStep === "quantity" ? (
-                <TouchableOpacity
-                  onPress={handleAddMaterial}
-                  className={`flex-1 py-3 px-4 rounded-xl ${
-                    materialQuantity ? "bg-blue-500" : "bg-gray-300"
-                  }`}
-                  disabled={!materialQuantity}
-                >
-                  <Text
-                    className={`text-center font-medium ${
-                      materialQuantity ? "text-white" : "text-gray-500"
-                    }`}
+          <KeyboardAvoidingView 
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            keyboardVerticalOffset={0}
+          >
+            <View className="bg-white px-6 py-4 border-t border-gray-200" style={{ paddingBottom: Platform.OS === "ios" ? 20 : 16 }}>
+              <View className="flex-row space-x-3">
+                {materialModalStep !== "warehouse" && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (materialModalStep === "quantity") {
+                        setMaterialModalStep("material");
+                        setMaterialQuantity("");
+                      } else if (materialModalStep === "material") {
+                        setMaterialModalStep("warehouse");
+                        setSelectedMaterial(null);
+                      }
+                    }}
+                    className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
                   >
-                    Adicionar Material
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  onPress={closeMaterialModal}
-                  className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
-                >
-                  <Text className="text-center font-medium text-gray-700">
-                    Cancelar
-                  </Text>
-                </TouchableOpacity>
-              )}
+                    <Text className="text-center font-medium text-gray-700">
+                      Voltar
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                {materialModalStep === "quantity" ? (
+                  <TouchableOpacity
+                    onPress={handleAddMaterial}
+                    className={`flex-1 py-3 px-4 rounded-xl ${
+                      materialQuantity ? "bg-blue-500" : "bg-gray-300"
+                    }`}
+                    disabled={!materialQuantity}
+                  >
+                    <Text
+                      className={`text-center font-medium ${
+                        materialQuantity ? "text-white" : "text-gray-500"
+                      }`}
+                    >
+                      Adicionar Material
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    onPress={closeMaterialModal}
+                    className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
+                  >
+                    <Text className="text-center font-medium text-gray-700">
+                      Cancelar
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
     </View>
