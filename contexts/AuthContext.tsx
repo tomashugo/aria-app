@@ -83,12 +83,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await authService.logout();
 
-      // Limpar storage
+      // CRITICAL: Clear ALL user data before clearing auth tokens
+      // This prevents data leakage between different users
+      await storageService.clearAllData();
+
+      // Clear auth tokens
       await AsyncStorage.multiRemove([USER_STORAGE_KEY, TOKEN_STORAGE_KEY]);
 
       setUser(null);
     } catch (error) {
-      // Mesmo com erro, limpar usuário local
+      // Even if logout fails, clear ALL user data for security
+      await storageService.clearAllData();
       await AsyncStorage.multiRemove([USER_STORAGE_KEY, TOKEN_STORAGE_KEY]);
       setUser(null);
     }

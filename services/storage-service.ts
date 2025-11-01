@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
 export const storageService = {
   /**
    * Limpa todos os dados armazenados no app
+   * CRITICAL: This function must remove ALL user-specific data to prevent data leakage
    */
   async clearAllData(): Promise<void> {
     try {
@@ -21,17 +22,34 @@ export const storageService = {
       const allKeys = await AsyncStorage.getAllKeys();
 
       // Filtrar apenas as chaves relacionadas ao app Aria
+      // This includes ALL user-specific data to prevent data leakage between users
       const ariaKeys = allKeys.filter(
         (key) =>
           key.startsWith("@aria:") ||
           key.startsWith("timer_") ||
-          key.startsWith("note_")
+          key.startsWith("note_") ||
+          key.startsWith("aria_") ||
+          key.includes("aria") ||
+          key.includes("bdi") ||
+          key.includes("shift") ||
+          key.includes("form")
       );
 
       // Remover todas as chaves relacionadas ao Aria
       if (ariaKeys.length > 0) {
         await AsyncStorage.multiRemove(ariaKeys);
       }
+
+      // Additional safety: Also remove specific known keys
+      const knownKeys = [
+        STORAGE_KEYS.BDI_ORDERS,
+        STORAGE_KEYS.NOTE_FORM_DATA,
+        STORAGE_KEYS.TIMER_DATA,
+        STORAGE_KEYS.SHIFT_START_DATE,
+        STORAGE_KEYS.VEHICLE_PLATE,
+      ];
+
+      await AsyncStorage.multiRemove(knownKeys);
     } catch (error) {
       throw new Error("Erro ao limpar dados do app");
     }

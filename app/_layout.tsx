@@ -29,11 +29,12 @@ function RootLayoutNav() {
   const router = useRouter();
 
   const checkShiftAndNavigate = useCallback(async () => {
-    // Verificar se o turno já foi iniciado hoje
+    // CRITICAL: Always check shift status for the current user
+    // Don't rely on cached data that might belong to a different user
     const isShiftStarted = await storageService.isShiftStartedToday();
 
     if (!isShiftStarted) {
-      // Verificar se existe service basket em cache
+      // Verificar se existe service basket em cache para o usuário atual
       const hasBasket = await hasServiceBasket();
 
       if (!hasBasket) {

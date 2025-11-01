@@ -48,6 +48,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
     if (isAuthenticated && user) {
       // Não carregar dados antigos automaticamente
       // Deixar que o componente explore.tsx chame loadServiceBasketToday()
+    } else if (!isAuthenticated || !user) {
+      // CRITICAL: Clear orders when user logs out or becomes null
+      // This prevents showing previous user's data to new user
+      setOrders([]);
+      setError(null);
     }
   }, [isAuthenticated, user]);
 
