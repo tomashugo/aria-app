@@ -25,7 +25,10 @@ import {
   Attachment,
   bdiService,
   FinalizeOrderPayload,
+  MaterialModel,
+  MaterialOrderModel,
   NotInspectedOrderPayload,
+  WarehouseModel,
 } from "../../../services/bdi-service";
 
 // Interface para mapear dados da API para o formato da UI
@@ -54,10 +57,11 @@ type NoteStatus = "not_started" | "in_progress" | "completed" | "not_inspected";
 
 interface NoteFormData {
   whatWasDone: string;
-  materialsUsed: string;
   observations: string;
   attachments: Attachment[];
   clientSignature: string;
+  materialOrders: MaterialOrderModel[];
+  selectedWarehouseId: string | null;
 }
 
 // Função para mapear status da API para NoteStatus
@@ -137,16 +141,34 @@ export default function NoteDetailScreen() {
   const [elapsedTime, setElapsedTime] = useState<string>("00:00:00");
   const [formData, setFormData] = useState<NoteFormData>({
     whatWasDone: "",
-    materialsUsed: "",
     observations: "",
     attachments: [],
     clientSignature: "",
+    materialOrders: [],
+    selectedWarehouseId: null,
   });
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const signatureRef = useRef<any>(null);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<Date | null>(null);
   const [isMapLoading, setIsMapLoading] = useState(true);
+  
+  // Estados para modal de materiais
+  const [showMaterialModal, setShowMaterialModal] = useState(false);
+  const [materialModalStep, setMaterialModalStep] = useState<"warehouse" | "material" | "quantity">("warehouse");
+  const [warehouses, setWarehouses] = useState<WarehouseModel[]>([]);
+  const [materials, setMaterials] = useState<MaterialModel[]>([]);
+  const [selectedWarehouse, setSelectedWarehouse] = useState<WarehouseModel | null>(null);
+  const [selectedMaterial, setSelectedMaterial] = useState<MaterialModel | null>(null);
+  const [materialQuantity, setMaterialQuantity] = useState<string>("");
+  const [isLoadingWarehouses, setIsLoadingWarehouses] = useState(false);
+  const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
+  
+  // Interface local para MaterialOrder com dados do material para exibição
+  interface MaterialOrderWithDetails extends MaterialOrderModel {
+    materialName?: string;
+    materialUnit?: string | null;
+  }
 
   // Timer effect
   useEffect(() => {
@@ -245,7 +267,38 @@ export default function NoteDetailScreen() {
         const cacheKey = `note_${id}_form_data`;
         const cached = await AsyncStorage.getItem(cacheKey);
         if (cached) {
-          setFormData(JSON.parse(cached));
+          const parsedData = JSON.parse(cached);
+          setFormData(parsedData);
+          
+          // Se houver materialOrders no cache, carregar materials para exibição
+          if (parsedData.materialOrders && parsedData.materialOrders.length > 0) {
+            if (user?.accessToken && materials.length === 0) {
+              try {
+                setIsLoadingMaterials(true);
+                const materialsData = await bdiService.listMaterials(user.accessToken);
+                setMaterials(materialsData);
+              } catch (error) {
+                // Erro silencioso ao carregar materiais
+              } finally {
+                setIsLoadingMaterials(false);
+              }
+            }
+          }
+          
+          // Restaurar warehouse selecionado
+          if (parsedData.selectedWarehouseId) {
+            if (user?.accessToken && warehouses.length === 0) {
+              try {
+                setIsLoadingWarehouses(true);
+                const warehousesData = await bdiService.listWarehouses(user.accessToken);
+                setWarehouses(warehousesData);
+              } catch (error) {
+                // Erro silencioso ao carregar warehouses
+              } finally {
+                setIsLoadingWarehouses(false);
+              }
+            }
+          }
         }
 
         // Carregar estado do timer
@@ -255,8 +308,10 @@ export default function NoteDetailScreen() {
       }
     };
 
-    loadCachedData();
-  }, [id]);
+    if (user?.accessToken) {
+      loadCachedData();
+    }
+  }, [id, user?.accessToken]);
 
   // Salvar estado do timer periodicamente
   useEffect(() => {
@@ -281,11 +336,162 @@ export default function NoteDetailScreen() {
 
   const updateFormData = async (
     field: keyof NoteFormData,
-    value: string | string[] | Attachment[]
+    value: string | string[] | Attachment[] | MaterialOrderModel[] | string | null
   ) => {
     const newData = { ...formData, [field]: value };
     setFormData(newData);
     await saveToCache(newData);
+  };
+
+  // Função para carregar warehouses
+  const loadWarehouses = async () => {
+    if (!user?.accessToken) {
+      Alert.alert("Erro", "Usuário não autenticado");
+      return;
+    }
+
+    if (warehouses && warehouses.length > 0) return; // Já carregados
+
+    try {
+      setIsLoadingWarehouses(true);
+      const data = await bdiService.listWarehouses(user.accessToken);
+      setWarehouses(data || []);
+    } catch (error) {
+      Alert.alert(
+        "Erro",
+        error instanceof Error ? error.message : "Erro ao carregar almoxarifados"
+      );
+      setWarehouses([]); // Garantir que seja array mesmo em caso de erro
+    } finally {
+      setIsLoadingWarehouses(false);
+    }
+  };
+
+  // Função para carregar materials
+  const loadMaterials = async () => {
+    if (!user?.accessToken) {
+      Alert.alert("Erro", "Usuário não autenticado");
+      return;
+    }
+
+    if (materials && materials.length > 0) return; // Já carregados
+
+    try {
+      setIsLoadingMaterials(true);
+      const data = await bdiService.listMaterials(user.accessToken);
+      setMaterials(data || []);
+    } catch (error) {
+      Alert.alert(
+        "Erro",
+        error instanceof Error ? error.message : "Erro ao carregar materiais"
+      );
+      setMaterials([]); // Garantir que seja array mesmo em caso de erro
+    } finally {
+      setIsLoadingMaterials(false);
+    }
+  };
+
+  // Função para abrir modal de adição de material
+  const openMaterialModal = async () => {
+    if (!user?.accessToken) {
+      Alert.alert("Erro", "Usuário não autenticado");
+      return;
+    }
+
+    // Se já temos warehouse selecionado no formData, usar ele
+    if (formData.selectedWarehouseId && warehouses && warehouses.length > 0) {
+      const warehouse = warehouses.find(w => w.id === formData.selectedWarehouseId);
+      if (warehouse) {
+        setSelectedWarehouse(warehouse);
+        setMaterialModalStep("material");
+        // Carregar materials se necessário
+        if (!materials || materials.length === 0) {
+          await loadMaterials();
+        }
+        setShowMaterialModal(true);
+        return;
+      }
+    }
+    
+    // Carregar warehouses primeiro
+    setShowMaterialModal(true);
+    setMaterialModalStep("warehouse");
+    
+    try {
+      await loadWarehouses();
+    } catch (error) {
+      // Erro já foi tratado no loadWarehouses
+    }
+    
+    // Carregar materials se necessário (em background)
+    if (!materials || materials.length === 0) {
+      loadMaterials().catch(() => {
+        // Erro silencioso, já será tratado no loadMaterials
+      });
+    }
+  };
+
+  // Função para fechar modal de adição de material
+  const closeMaterialModal = () => {
+    setShowMaterialModal(false);
+    setMaterialModalStep("warehouse");
+    setSelectedWarehouse(null);
+    setSelectedMaterial(null);
+    setMaterialQuantity("");
+  };
+
+  // Função para selecionar warehouse
+  const handleSelectWarehouse = (warehouse: WarehouseModel) => {
+    setSelectedWarehouse(warehouse);
+    updateFormData("selectedWarehouseId", warehouse.id);
+    setMaterialModalStep("material");
+  };
+
+  // Função para selecionar material
+  const handleSelectMaterial = (material: MaterialModel) => {
+    setSelectedMaterial(material);
+    setMaterialModalStep("quantity");
+  };
+
+  // Função para confirmar adição de material
+  const handleAddMaterial = async () => {
+    if (!selectedWarehouse || !selectedMaterial || !materialQuantity) {
+      Alert.alert("Erro", "Preencha todos os campos");
+      return;
+    }
+
+    const quantity = parseFloat(materialQuantity);
+    if (isNaN(quantity) || quantity <= 0) {
+      Alert.alert("Erro", "Quantidade inválida");
+      return;
+    }
+
+    // Criar MaterialOrder localmente
+    const newMaterialOrder: MaterialOrderModel = {
+      id: `temp_${Date.now()}_${Math.random()}`, // ID temporário
+      quantity: quantity,
+      orderId: id as string,
+      materialId: selectedMaterial.id,
+      warehouseId: selectedWarehouse.id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    // Adicionar à lista
+    const updatedMaterialOrders = [...formData.materialOrders, newMaterialOrder];
+    await updateFormData("materialOrders", updatedMaterialOrders);
+
+    // Limpar seleções e fechar modal
+    closeMaterialModal();
+    Alert.alert("Sucesso", "Material adicionado com sucesso!");
+  };
+
+  // Função para remover material
+  const handleRemoveMaterial = async (materialOrderId: string) => {
+    const updatedMaterialOrders = formData.materialOrders.filter(
+      (mo) => mo.id !== materialOrderId
+    );
+    await updateFormData("materialOrders", updatedMaterialOrders);
   };
 
   const getStatusColor = (status: NoteStatus) => {
@@ -398,7 +604,7 @@ export default function NoteDetailScreen() {
         id: id as string,
         note: formData.observations,
         workDone: formData.whatWasDone,
-        materials: formData.materialsUsed,
+        materials: "", // Campo não utilizado mais, mantido para compatibilidade com API
         timeSpent: timeSpent,
         closedAt: new Date().toISOString(),
         attachments: [], // Arquivos são enviados via FormData, não como strings
@@ -443,10 +649,11 @@ export default function NoteDetailScreen() {
       // Clear form data and timer from AsyncStorage
       const cleanFormData: NoteFormData = {
         whatWasDone: "",
-        materialsUsed: "",
         observations: "",
         attachments: [],
         clientSignature: "",
+        materialOrders: [],
+        selectedWarehouseId: null,
       };
       setFormData(cleanFormData);
 
@@ -1212,20 +1419,55 @@ export default function NoteDetailScreen() {
               />
             </View>
 
-            {/* Materials used */}
+            {/* Materials Section */}
             <View className="mb-4">
               <Text className="text-sm font-medium text-gray-700 mb-2">
-                Material utilizado
+                Materiais Utilizados
               </Text>
-              <TextInput
-                value={formData.materialsUsed}
-                onChangeText={(text) => updateFormData("materialsUsed", text)}
-                placeholder="Liste os materiais utilizados..."
-                multiline
-                numberOfLines={3}
-                className="bg-gray-50 rounded-xl p-4 text-gray-900"
-                textAlignVertical="top"
-              />
+
+              {/* Lista de materiais adicionados */}
+              {formData.materialOrders && formData.materialOrders.length > 0 && (
+                <View className="mb-3 space-y-2">
+                  {formData.materialOrders.map((materialOrder) => {
+                    const material = materials?.find(
+                      (m) => m.id === materialOrder.materialId
+                    );
+                    return (
+                      <View
+                        key={materialOrder.id}
+                        className="bg-gray-50 rounded-xl p-4 border border-gray-200 flex-row items-center justify-between"
+                      >
+                        <View className="flex-1">
+                          <Text className="text-base font-medium text-gray-900">
+                            {material?.name || "Material desconhecido"}
+                          </Text>
+                          <Text className="text-sm text-gray-600">
+                            {materialOrder.quantity}{" "}
+                            {material?.unit || "un"}
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => handleRemoveMaterial(materialOrder.id)}
+                          className="w-8 h-8 bg-red-100 rounded-full items-center justify-center ml-2"
+                        >
+                          <Ionicons name="close" size={16} color="#DC2626" />
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Botão para adicionar material */}
+              <TouchableOpacity
+                onPress={openMaterialModal}
+                className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center"
+              >
+                <Ionicons name="add-circle" size={24} color="#9CA3AF" />
+                <Text className="text-gray-500 mt-2">
+                  Adicionar Material
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Observations */}
@@ -1434,6 +1676,194 @@ export default function NoteDetailScreen() {
                   Confirmar Assinatura
                 </Text>
               </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Material Modal */}
+      <Modal
+        visible={showMaterialModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+      >
+        <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
+          {/* Header */}
+          <View className="bg-white px-6 py-4 flex-row items-center justify-between border-b border-gray-200">
+            <TouchableOpacity
+              onPress={closeMaterialModal}
+              className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center"
+            >
+              <Ionicons name="close" size={20} color="#374151" />
+            </TouchableOpacity>
+            <Text className="text-lg font-semibold text-gray-900">
+              {materialModalStep === "warehouse" && "Selecionar Almoxarifado"}
+              {materialModalStep === "material" && "Selecionar Material"}
+              {materialModalStep === "quantity" && "Informar Quantidade"}
+            </Text>
+            <View className="w-10" />
+          </View>
+
+          {/* Content */}
+          <View className="flex-1 bg-gray-50">
+            {materialModalStep === "warehouse" && (
+              <ScrollView className="flex-1" contentContainerStyle={{ padding: 16 }}>
+                {isLoadingWarehouses ? (
+                  <View className="flex-1 items-center justify-center py-20">
+                    <ActivityIndicator size="large" color="#3B82F6" />
+                    <Text className="text-gray-600 mt-4">
+                      Carregando almoxarifados...
+                    </Text>
+                  </View>
+                ) : !Array.isArray(warehouses) || warehouses.length === 0 ? (
+                  <View className="flex-1 items-center justify-center py-20">
+                    <Ionicons name="cube-outline" size={48} color="#9CA3AF" />
+                    <Text className="text-gray-600 mt-4 text-center">
+                      Nenhum almoxarifado encontrado
+                    </Text>
+                  </View>
+                ) : (
+                  (warehouses || []).map((warehouse) => (
+                    <TouchableOpacity
+                      key={warehouse.id}
+                      onPress={() => handleSelectWarehouse(warehouse)}
+                      className="bg-white rounded-xl p-4 mb-3 border border-gray-200"
+                    >
+                      <Text className="text-base font-semibold text-gray-900 mb-1">
+                        {warehouse.name}
+                      </Text>
+                      {warehouse.address && (
+                        <Text className="text-sm text-gray-600">
+                          {warehouse.address}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+            )}
+
+            {materialModalStep === "material" && (
+              <ScrollView className="flex-1" contentContainerStyle={{ padding: 16 }}>
+                {isLoadingMaterials ? (
+                  <View className="flex-1 items-center justify-center py-20">
+                    <ActivityIndicator size="large" color="#3B82F6" />
+                    <Text className="text-gray-600 mt-4">
+                      Carregando materiais...
+                    </Text>
+                  </View>
+                ) : !Array.isArray(materials) || materials.length === 0 ? (
+                  <View className="flex-1 items-center justify-center py-20">
+                    <Ionicons name="cube-outline" size={48} color="#9CA3AF" />
+                    <Text className="text-gray-600 mt-4 text-center">
+                      Nenhum material encontrado
+                    </Text>
+                  </View>
+                ) : (
+                  (materials || []).map((material) => (
+                    <TouchableOpacity
+                      key={material.id}
+                      onPress={() => handleSelectMaterial(material)}
+                      className="bg-white rounded-xl p-4 mb-3 border border-gray-200"
+                    >
+                      <Text className="text-base font-semibold text-gray-900 mb-1">
+                        {material.name}
+                      </Text>
+                      {material.unit && (
+                        <Text className="text-sm text-gray-600">
+                          Unidade: {material.unit}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+            )}
+
+            {materialModalStep === "quantity" && (
+              <View className="flex-1 p-6">
+                {selectedMaterial && (
+                  <View className="bg-white rounded-xl p-4 mb-6 border border-gray-200">
+                    <Text className="text-sm text-gray-600 mb-1">Material selecionado:</Text>
+                    <Text className="text-base font-semibold text-gray-900">
+                      {selectedMaterial.name}
+                    </Text>
+                    {selectedMaterial.unit && (
+                      <Text className="text-sm text-gray-600 mt-1">
+                        Unidade: {selectedMaterial.unit}
+                      </Text>
+                    )}
+                  </View>
+                )}
+                
+                <View className="mb-6">
+                  <Text className="text-sm font-medium text-gray-700 mb-2">
+                    Quantidade *
+                  </Text>
+                  <TextInput
+                    value={materialQuantity}
+                    onChangeText={setMaterialQuantity}
+                    placeholder="Digite a quantidade"
+                    keyboardType="numeric"
+                    className="bg-white rounded-xl p-4 text-gray-900 border border-gray-200"
+                  />
+                  {selectedMaterial?.unit && (
+                    <Text className="text-xs text-gray-500 mt-2">
+                      Unidade: {selectedMaterial.unit}
+                    </Text>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
+
+          {/* Footer */}
+          <View className="bg-white px-6 py-4 border-t border-gray-200">
+            <View className="flex-row space-x-3">
+              {materialModalStep !== "warehouse" && (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (materialModalStep === "quantity") {
+                      setMaterialModalStep("material");
+                      setMaterialQuantity("");
+                    } else if (materialModalStep === "material") {
+                      setMaterialModalStep("warehouse");
+                      setSelectedMaterial(null);
+                    }
+                  }}
+                  className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
+                >
+                  <Text className="text-center font-medium text-gray-700">
+                    Voltar
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {materialModalStep === "quantity" ? (
+                <TouchableOpacity
+                  onPress={handleAddMaterial}
+                  className={`flex-1 py-3 px-4 rounded-xl ${
+                    materialQuantity ? "bg-blue-500" : "bg-gray-300"
+                  }`}
+                  disabled={!materialQuantity}
+                >
+                  <Text
+                    className={`text-center font-medium ${
+                      materialQuantity ? "text-white" : "text-gray-500"
+                    }`}
+                  >
+                    Adicionar Material
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  onPress={closeMaterialModal}
+                  className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
+                >
+                  <Text className="text-center font-medium text-gray-700">
+                    Cancelar
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </View>

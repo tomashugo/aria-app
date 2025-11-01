@@ -103,6 +103,35 @@ export interface LoadBdiResponse {
   orders: Order[];
 }
 
+export interface WarehouseModel {
+  id: string;
+  name: string;
+  address: string | null;
+  contractId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MaterialModel {
+  id: string;
+  name: string;
+  description: string | null;
+  unit: string | null;
+  contractId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MaterialOrderModel {
+  id: string;
+  quantity: number;
+  orderId: string;
+  materialId: string;
+  warehouseId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 import * as FileSystem from "expo-file-system/legacy";
 import { API_BASE_URL, API_TIMEOUT, DEFAULT_HEADERS } from "../config/api";
 
@@ -533,6 +562,128 @@ export const bdiService = {
           errorData.message || "Erro ao marcar como não inspecionada"
         );
       }
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Lista todos os almoxarifados (warehouses)
+   */
+  async listWarehouses(accessToken: string): Promise<WarehouseModel[]> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/app/list-warehouse`, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.message || "Erro ao carregar almoxarifados"
+        );
+      }
+
+      const responseData = await response.json();
+      // A resposta pode vir como array direto ou dentro de um objeto
+      // Tenta ambos os formatos
+      let data: WarehouseModel[];
+      if (Array.isArray(responseData)) {
+        data = responseData;
+      } else if (responseData.warehouses && Array.isArray(responseData.warehouses)) {
+        data = responseData.warehouses;
+      } else if (responseData.data && Array.isArray(responseData.data)) {
+        data = responseData.data;
+      } else {
+        // Se não for nenhum formato esperado, retorna array vazio
+        console.warn("Formato de resposta inesperado de /app/list-warehouse:", responseData);
+        return [];
+      }
+      return data;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Lista todos os materiais
+   */
+  async listMaterials(accessToken: string): Promise<MaterialModel[]> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/app/list-material`, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Erro ao carregar materiais");
+      }
+
+      const responseData = await response.json();
+      // A resposta pode vir como array direto ou dentro de um objeto
+      // Tenta ambos os formatos
+      let data: MaterialModel[];
+      if (Array.isArray(responseData)) {
+        data = responseData;
+      } else if (responseData.materials && Array.isArray(responseData.materials)) {
+        data = responseData.materials;
+      } else if (responseData.data && Array.isArray(responseData.data)) {
+        data = responseData.data;
+      } else {
+        // Se não for nenhum formato esperado, retorna array vazio
+        console.warn("Formato de resposta inesperado de /app/list-material:", responseData);
+        return [];
+      }
+      return data;
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === "AbortError") {
