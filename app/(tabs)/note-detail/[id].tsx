@@ -600,6 +600,7 @@ export default function NoteDetailScreen() {
     if (!hasPermission) return;
 
     const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
@@ -617,11 +618,38 @@ export default function NoteDetailScreen() {
     }
   };
 
+  // Função para gravar vídeo
+  const takeVideo = async () => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: true,
+      quality: 1.0,
+      videoMaxDuration: 300, // 5 minutos máximo
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      const videoExtension = asset.uri.split(".").pop()?.toLowerCase() || "mp4";
+      const newAttachment = {
+        uri: asset.uri,
+        type: "video",
+        name: `video_${Date.now()}.${videoExtension}`,
+      };
+
+      const updatedAttachments = [...formData.attachments, newAttachment];
+      await updateFormData("attachments", updatedAttachments);
+    }
+  };
+
   // Função para mostrar opções de mídia
   const showMediaOptions = () => {
     Alert.alert("Adicionar Mídia", "Escolha uma opção:", [
       { text: "Galeria", onPress: pickImage },
-      { text: "Câmera", onPress: takePhoto },
+      { text: "Foto", onPress: takePhoto },
+      { text: "Vídeo", onPress: takeVideo },
       { text: "Cancelar", style: "cancel" },
     ]);
   };

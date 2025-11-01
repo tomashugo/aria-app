@@ -242,7 +242,7 @@ export const bdiService = {
   ): Promise<void> {
     // Variável para armazenar o URI do arquivo temporário da assinatura (para limpeza depois)
     let signatureFileUri: string | null = null;
-    
+
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
@@ -260,9 +260,10 @@ export const bdiService = {
       // timeSpent precisa ser enviado como número (Float)
       // No FormData tudo é string, então garantimos que seja um número válido
       // Formatamos como float com até 2 casas decimais para facilitar o parse no backend
-      const timeSpentValue = typeof payload.timeSpent === 'number' 
-        ? payload.timeSpent 
-        : parseFloat(payload.timeSpent.toString());
+      const timeSpentValue =
+        typeof payload.timeSpent === "number"
+          ? payload.timeSpent
+          : parseFloat(payload.timeSpent.toString());
       formData.append("timeSpent", timeSpentValue.toFixed(2));
       formData.append("closedAt", payload.closedAt);
 
@@ -303,10 +304,12 @@ export const bdiService = {
         // A assinatura vem como base64 string (data:image/png;base64,... ou apenas base64)
         // Vamos converter para um arquivo temporário e enviar como attachment
         let base64Data = clientSignature;
-        
+
         // Se começar com "data:image", extrair apenas a parte base64
         if (base64Data.startsWith("data:")) {
-          const base64Match = base64Data.match(/^data:image\/([^;]+);base64,(.+)$/);
+          const base64Match = base64Data.match(
+            /^data:image\/([^;]+);base64,(.+)$/
+          );
           if (base64Match) {
             base64Data = base64Match[2]; // Extrair apenas o base64
           }
@@ -316,15 +319,15 @@ export const bdiService = {
           // Criar um arquivo temporário a partir do base64
           const fileName = `client_signature_${Date.now()}.png`;
           signatureFileUri = `${FileSystem.cacheDirectory}${fileName}`;
-          
+
           // Verificar se o cacheDirectory existe
           if (!FileSystem.cacheDirectory) {
             throw new Error("cacheDirectory não está disponível");
           }
-          
+
           // Escrever o base64 no arquivo temporário
           await FileSystem.writeAsStringAsync(signatureFileUri, base64Data, {
-            encoding: 'base64',
+            encoding: "base64",
           });
 
           // Verificar se o arquivo foi criado (usando try-catch para evitar erro se getInfoAsync falhar)
@@ -336,7 +339,10 @@ export const bdiService = {
           } catch (fileCheckError) {
             // Se getInfoAsync falhar, assumir que o arquivo foi criado e continuar
             // (o writeAsStringAsync teria lançado erro se não tivesse funcionado)
-            console.warn("Não foi possível verificar se o arquivo foi criado, mas continuando:", fileCheckError);
+            console.warn(
+              "Não foi possível verificar se o arquivo foi criado, mas continuando:",
+              fileCheckError
+            );
           }
 
           // Adicionar a assinatura como um attachment adicional
@@ -347,10 +353,12 @@ export const bdiService = {
             name: "client_signature.png", // Nome específico para identificar como assinatura
           };
           formData.append("attachments", signatureFile as any);
-          console.log("Assinatura adicionada como attachment:", signatureFileUri);
         } catch (sigError) {
           // Se falhar ao criar arquivo, logar o erro mas não bloquear o envio
-          console.warn("Erro ao criar arquivo temporário da assinatura:", sigError);
+          console.warn(
+            "Erro ao criar arquivo temporário da assinatura:",
+            sigError
+          );
           // Não adicionar a assinatura se falhar ao criar o arquivo
           signatureFileUri = null; // Garantir que não tentaremos limpar um arquivo que não existe
         }
@@ -377,19 +385,22 @@ export const bdiService = {
           if (errorText) {
             try {
               const errorData = JSON.parse(errorText);
-              errorMessage = errorData.message || errorData.error || errorMessage;
+              errorMessage =
+                errorData.message || errorData.error || errorMessage;
             } catch {
               // Se não for JSON, tentar extrair a mensagem de erro do HTML/texto
               // Remover tags HTML se presente
               const cleanError = errorText
-                .replace(/<[^>]*>/g, ' ')
-                .replace(/&nbsp;/g, ' ')
-                .replace(/\s+/g, ' ')
+                .replace(/<[^>]*>/g, " ")
+                .replace(/&nbsp;/g, " ")
+                .replace(/\s+/g, " ")
                 .trim();
-              
+
               // Procurar por mensagens de erro comuns
               if (cleanError.includes("MulterError")) {
-                const multerMatch = cleanError.match(/MulterError:\s*([^\n<]+)/);
+                const multerMatch = cleanError.match(
+                  /MulterError:\s*([^\n<]+)/
+                );
                 if (multerMatch) {
                   errorMessage = `Erro no upload: ${multerMatch[1].trim()}`;
                 } else {
@@ -429,11 +440,16 @@ export const bdiService = {
         try {
           const fileInfo = await FileSystem.getInfoAsync(signatureFileUri);
           if (fileInfo.exists) {
-            await FileSystem.deleteAsync(signatureFileUri, { idempotent: true });
+            await FileSystem.deleteAsync(signatureFileUri, {
+              idempotent: true,
+            });
           }
         } catch (cleanupError) {
           // Erro silencioso na limpeza do arquivo temporário
-          console.warn("Erro ao limpar arquivo temporário da assinatura:", cleanupError);
+          console.warn(
+            "Erro ao limpar arquivo temporário da assinatura:",
+            cleanupError
+          );
         }
       }
     }
