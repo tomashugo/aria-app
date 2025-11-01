@@ -831,6 +831,35 @@ export default function NoteDetailScreen() {
     );
   }
 
+  // Block finalized notes
+  const isNoteFinalized =
+    note.status === "Concluído" ||
+    note.status === "Finalizado" ||
+    note.status === "Não Inspecionado";
+
+  if (isNoteFinalized) {
+    return (
+      <View
+        className="flex-1 bg-gray-50 items-center justify-center px-6"
+        style={{ paddingTop: insets.top }}
+      >
+        <Ionicons name="checkmark-circle" size={48} color="#059669" />
+        <Text className="text-lg font-semibold text-gray-900 mt-4 mb-2">
+          Nota Finalizada
+        </Text>
+        <Text className="text-gray-600 text-center mb-6">
+          Esta nota já foi finalizada e não pode mais ser editada.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          className="bg-gray-500 px-6 py-3 rounded-lg"
+        >
+          <Text className="text-white font-medium">Voltar</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-gray-50" style={{ paddingTop: insets.top }}>
       {/* Header */}

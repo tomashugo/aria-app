@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   FlatList,
   RefreshControl,
   Text,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBdi } from "../contexts/BdiContext";
 
 // Dados de notificações mockadas
 const notifications = [
@@ -82,6 +84,7 @@ interface Notification {
 export default function NotificationsScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { orders } = useBdi();
   const insets = useSafeAreaInsets();
   const [notificationsList, setNotificationsList] =
     useState<Notification[]>(notifications);
@@ -176,10 +179,29 @@ export default function NotificationsScreen() {
     );
   };
 
+  const isNoteFinalized = (noteId: string) => {
+    const order = orders.find((order) => order.id === noteId);
+    return (
+      order?.status.name === "Concluído" ||
+      order?.status.name === "Finalizado" ||
+      order?.status.name === "Não Inspecionado"
+    );
+  };
+
   const handleNotificationPress = (notification: Notification) => {
     markAsRead(notification.id);
 
     if (notification.noteId) {
+      // Não permitir abrir notas já finalizadas
+      if (isNoteFinalized(notification.noteId)) {
+        Alert.alert(
+          "Nota Finalizada",
+          "Esta nota já foi finalizada e não pode mais ser editada.",
+          [{ text: "OK" }]
+        );
+        return;
+      }
+
       router.push(`/note-detail/${notification.noteId}`);
     }
   };

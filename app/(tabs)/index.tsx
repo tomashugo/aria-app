@@ -168,7 +168,26 @@ export default function HomeScreen() {
     );
   };
 
+  const isNoteFinalized = (noteId: string) => {
+    const note = serviceNotes.find((note) => note.id === noteId);
+    return (
+      note?.status === "Concluído" ||
+      note?.status === "Finalizado" ||
+      note?.status === "Não Inspecionado"
+    );
+  };
+
   const handleNotePress = (noteId: string) => {
+    // Não permitir abrir notas já finalizadas
+    if (isNoteFinalized(noteId)) {
+      Alert.alert(
+        "Nota Finalizada",
+        "Esta nota já foi finalizada e não pode mais ser editada.",
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
     if (canAccessNote(noteId)) {
       router.push(`/note-detail/${noteId}`);
     } else {

@@ -181,9 +181,35 @@ export default function MapScreen() {
     );
   };
 
+  const isNoteFinalized = (noteId: string) => {
+    const note = serviceNotes.find((note) => note.id === noteId);
+    return (
+      note?.status === "Concluído" ||
+      note?.status === "Finalizado" ||
+      note?.status === "Não Inspecionado"
+    );
+  };
+
   const handleNotePress = (noteId: string) => {
-    // Apenas mostra o balão no mapa, sem redirecionamento automático
-    // O usuário pode clicar na nota na lista abaixo para acessar os detalhes
+    // Não permitir abrir notas já finalizadas
+    if (isNoteFinalized(noteId)) {
+      Alert.alert(
+        "Nota Finalizada",
+        "Esta nota já foi finalizada e não pode mais ser editada.",
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
+    if (canAccessNote(noteId)) {
+      router.push(`/note-detail/${noteId}`);
+    } else {
+      Alert.alert(
+        "Ordem de Execução",
+        "As notas devem ser executadas na ordem",
+        [{ text: "OK" }]
+      );
+    }
   };
 
   // Função para escapar strings para uso em JavaScript
