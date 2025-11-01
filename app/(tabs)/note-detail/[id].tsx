@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
-import * as MediaLibrary from "expo-media-library";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -553,10 +552,10 @@ export default function NoteDetailScreen() {
   const requestPermissions = async () => {
     const { status: cameraStatus } =
       await ImagePicker.requestCameraPermissionsAsync();
-    const { status: mediaStatus } =
-      await MediaLibrary.requestPermissionsAsync();
+    const { status: mediaLibraryStatus } =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    if (cameraStatus !== "granted" || mediaStatus !== "granted") {
+    if (cameraStatus !== "granted" || mediaLibraryStatus !== "granted") {
       Alert.alert(
         "Permissões necessárias",
         "Este app precisa de acesso à câmera e galeria para adicionar fotos e vídeos."

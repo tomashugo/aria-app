@@ -27,7 +27,15 @@ module.exports = {
       },
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
-      permissions: ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+      permissions: [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+      ],
     },
     web: {
       output: "static",
@@ -35,6 +43,15 @@ module.exports = {
     },
     plugins: [
       "expo-router",
+      [
+        "expo-image-picker",
+        {
+          photosPermission:
+            "Este app precisa acessar suas fotos para adicionar anexos às notas de serviço.",
+          cameraPermission:
+            "Este app precisa acessar a câmera para tirar fotos das notas de serviço.",
+        },
+      ],
       [
         "expo-splash-screen",
         {
