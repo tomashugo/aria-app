@@ -22,6 +22,7 @@ import { WebView } from "react-native-webview";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useBdi } from "../../../contexts/BdiContext";
 import {
+  Attachment,
   bdiService,
   FinalizeOrderPayload,
   NotInspectedOrderPayload,
@@ -50,12 +51,6 @@ interface ServiceNote {
 }
 
 type NoteStatus = "not_started" | "in_progress" | "completed" | "not_inspected";
-
-interface Attachment {
-  uri: string;
-  type: string;
-  name: string;
-}
 
 interface NoteFormData {
   whatWasDone: string;
@@ -406,11 +401,21 @@ export default function NoteDetailScreen() {
         materials: formData.materialsUsed,
         timeSpent: timeSpent,
         closedAt: new Date().toISOString(),
-        attachments: formData.attachments.map((attachment) => attachment.name),
+        attachments: [], // Arquivos são enviados via FormData, não como strings
       };
 
-      // Call finalizeOrder API
-      await bdiService.finalizeOrder(user.accessToken, payload);
+      // Convert formData.attachments to Attachment[] type
+      const attachments: Attachment[] = formData.attachments.map((att) => ({
+        uri: att.uri,
+        type: att.type,
+        name: att.name,
+      }));
+
+      // Call finalizeOrder API with attachments and client signature
+      await bdiService.finalizeOrder(user.accessToken, payload, {
+        attachments,
+        clientSignature: formData.clientSignature || undefined,
+      });
 
       // Update the order status locally without needing to reload from API
 
