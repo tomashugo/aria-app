@@ -161,6 +161,13 @@ export interface NotInspectedOrderPayload {
   note: string;
 }
 
+export interface CreateMaterialOrderPayload {
+  quantity: number;
+  materialId: string;
+  warehouseId: string | null;
+  orderId: string;
+}
+
 export const bdiService = {
   /**
    * Carrega lista de service basket (ordens de serviço) autenticada
@@ -683,6 +690,58 @@ export const bdiService = {
         console.warn("Formato de resposta inesperado de /app/list-material:", responseData);
         return [];
       }
+      return data;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Cria um MaterialOrder (material utilizado em uma ordem)
+   */
+  async createMaterialOrder(
+    accessToken: string,
+    payload: CreateMaterialOrderPayload
+  ): Promise<MaterialOrderModel> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(`${API_BASE_URL}/app/create-material-order`, {
+        method: "POST",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.message || "Erro ao criar material order"
+        );
+      }
+
+      const data: MaterialOrderModel = await response.json();
       return data;
     } catch (error) {
       if (error instanceof Error) {

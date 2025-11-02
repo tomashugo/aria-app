@@ -26,6 +26,7 @@ import { useBdi } from "../../../contexts/BdiContext";
 import {
   Attachment,
   bdiService,
+  CreateMaterialOrderPayload,
   FinalizeOrderPayload,
   MaterialModel,
   MaterialOrderModel,
@@ -154,18 +155,22 @@ export default function NoteDetailScreen() {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<Date | null>(null);
   const [isMapLoading, setIsMapLoading] = useState(true);
-  
+
   // Estados para modal de materiais
   const [showMaterialModal, setShowMaterialModal] = useState(false);
-  const [materialModalStep, setMaterialModalStep] = useState<"warehouse" | "material" | "quantity">("warehouse");
+  const [materialModalStep, setMaterialModalStep] = useState<
+    "warehouse" | "material" | "quantity"
+  >("warehouse");
   const [warehouses, setWarehouses] = useState<WarehouseModel[]>([]);
   const [materials, setMaterials] = useState<MaterialModel[]>([]);
-  const [selectedWarehouse, setSelectedWarehouse] = useState<WarehouseModel | null>(null);
-  const [selectedMaterial, setSelectedMaterial] = useState<MaterialModel | null>(null);
+  const [selectedWarehouse, setSelectedWarehouse] =
+    useState<WarehouseModel | null>(null);
+  const [selectedMaterial, setSelectedMaterial] =
+    useState<MaterialModel | null>(null);
   const [materialQuantity, setMaterialQuantity] = useState<string>("");
   const [isLoadingWarehouses, setIsLoadingWarehouses] = useState(false);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
-  
+
   // Interface local para MaterialOrder com dados do material para exibição
   interface MaterialOrderWithDetails extends MaterialOrderModel {
     materialName?: string;
@@ -271,13 +276,18 @@ export default function NoteDetailScreen() {
         if (cached) {
           const parsedData = JSON.parse(cached);
           setFormData(parsedData);
-          
+
           // Se houver materialOrders no cache, carregar materials para exibição
-          if (parsedData.materialOrders && parsedData.materialOrders.length > 0) {
+          if (
+            parsedData.materialOrders &&
+            parsedData.materialOrders.length > 0
+          ) {
             if (user?.accessToken && materials.length === 0) {
               try {
                 setIsLoadingMaterials(true);
-                const materialsData = await bdiService.listMaterials(user.accessToken);
+                const materialsData = await bdiService.listMaterials(
+                  user.accessToken
+                );
                 setMaterials(materialsData);
               } catch (error) {
                 // Erro silencioso ao carregar materiais
@@ -286,13 +296,15 @@ export default function NoteDetailScreen() {
               }
             }
           }
-          
+
           // Restaurar warehouse selecionado
           if (parsedData.selectedWarehouseId) {
             if (user?.accessToken && warehouses.length === 0) {
               try {
                 setIsLoadingWarehouses(true);
-                const warehousesData = await bdiService.listWarehouses(user.accessToken);
+                const warehousesData = await bdiService.listWarehouses(
+                  user.accessToken
+                );
                 setWarehouses(warehousesData);
               } catch (error) {
                 // Erro silencioso ao carregar warehouses
@@ -338,7 +350,13 @@ export default function NoteDetailScreen() {
 
   const updateFormData = async (
     field: keyof NoteFormData,
-    value: string | string[] | Attachment[] | MaterialOrderModel[] | string | null
+    value:
+      | string
+      | string[]
+      | Attachment[]
+      | MaterialOrderModel[]
+      | string
+      | null
   ) => {
     const newData = { ...formData, [field]: value };
     setFormData(newData);
@@ -361,7 +379,9 @@ export default function NoteDetailScreen() {
     } catch (error) {
       Alert.alert(
         "Erro",
-        error instanceof Error ? error.message : "Erro ao carregar almoxarifados"
+        error instanceof Error
+          ? error.message
+          : "Erro ao carregar almoxarifados"
       );
       setWarehouses([]); // Garantir que seja array mesmo em caso de erro
     } finally {
@@ -402,7 +422,9 @@ export default function NoteDetailScreen() {
 
     // Se já temos warehouse selecionado no formData, usar ele
     if (formData.selectedWarehouseId && warehouses && warehouses.length > 0) {
-      const warehouse = warehouses.find(w => w.id === formData.selectedWarehouseId);
+      const warehouse = warehouses.find(
+        (w) => w.id === formData.selectedWarehouseId
+      );
       if (warehouse) {
         setSelectedWarehouse(warehouse);
         setMaterialModalStep("material");
@@ -414,17 +436,17 @@ export default function NoteDetailScreen() {
         return;
       }
     }
-    
+
     // Carregar warehouses primeiro
     setShowMaterialModal(true);
     setMaterialModalStep("warehouse");
-    
+
     try {
       await loadWarehouses();
     } catch (error) {
       // Erro já foi tratado no loadWarehouses
     }
-    
+
     // Carregar materials se necessário (em background)
     if (!materials || materials.length === 0) {
       loadMaterials().catch(() => {
@@ -480,7 +502,10 @@ export default function NoteDetailScreen() {
     };
 
     // Adicionar à lista
-    const updatedMaterialOrders = [...formData.materialOrders, newMaterialOrder];
+    const updatedMaterialOrders = [
+      ...formData.materialOrders,
+      newMaterialOrder,
+    ];
     await updateFormData("materialOrders", updatedMaterialOrders);
 
     // Limpar seleções e fechar modal
@@ -624,6 +649,52 @@ export default function NoteDetailScreen() {
         attachments,
         clientSignature: formData.clientSignature || undefined,
       });
+
+      // Create MaterialOrders if there are any
+      if (formData.materialOrders && formData.materialOrders.length > 0) {
+        const materialOrderPromises = formData.materialOrders.map(
+          async (materialOrder) => {
+            try {
+              const createPayload: CreateMaterialOrderPayload = {
+                quantity: materialOrder.quantity,
+                materialId: materialOrder.materialId,
+                warehouseId: materialOrder.warehouseId,
+                orderId: id as string,
+              };
+              await bdiService.createMaterialOrder(
+                user.accessToken,
+                createPayload
+              );
+              return { success: true, materialOrder };
+            } catch (error) {
+              console.error(
+                "Erro ao criar MaterialOrder:",
+                error,
+                materialOrder
+              );
+              return {
+                success: false,
+                materialOrder,
+                error:
+                  error instanceof Error ? error.message : "Erro desconhecido",
+              };
+            }
+          }
+        );
+
+        // Aguardar todas as criações (usando allSettled para não bloquear se alguma falhar)
+        const results = await Promise.allSettled(materialOrderPromises);
+        const successful = results.filter(
+          (r) => r.status === "fulfilled" && r.value.success
+        ).length;
+        const failed = results.length - successful;
+
+        if (failed > 0) {
+          console.warn(
+            `${failed} de ${results.length} MaterialOrders não foram criados`
+          );
+        }
+      }
 
       // Update the order status locally without needing to reload from API
 
@@ -1428,37 +1499,39 @@ export default function NoteDetailScreen() {
               </Text>
 
               {/* Lista de materiais adicionados */}
-              {formData.materialOrders && formData.materialOrders.length > 0 && (
-                <View className="mb-3 space-y-2">
-                  {formData.materialOrders.map((materialOrder) => {
-                    const material = materials?.find(
-                      (m) => m.id === materialOrder.materialId
-                    );
-                    return (
-                      <View
-                        key={materialOrder.id}
-                        className="bg-gray-50 rounded-xl p-4 border border-gray-200 flex-row items-center justify-between"
-                      >
-                        <View className="flex-1">
-                          <Text className="text-base font-medium text-gray-900">
-                            {material?.name || "Material desconhecido"}
-                          </Text>
-                          <Text className="text-sm text-gray-600">
-                            {materialOrder.quantity}{" "}
-                            {material?.unit || "un"}
-                          </Text>
-                        </View>
-                        <TouchableOpacity
-                          onPress={() => handleRemoveMaterial(materialOrder.id)}
-                          className="w-8 h-8 bg-red-100 rounded-full items-center justify-center ml-2"
+              {formData.materialOrders &&
+                formData.materialOrders.length > 0 && (
+                  <View className="mb-3 space-y-2">
+                    {formData.materialOrders.map((materialOrder) => {
+                      const material = materials?.find(
+                        (m) => m.id === materialOrder.materialId
+                      );
+                      return (
+                        <View
+                          key={materialOrder.id}
+                          className="bg-gray-50 rounded-xl p-4 border border-gray-200 flex-row items-center justify-between"
                         >
-                          <Ionicons name="close" size={16} color="#DC2626" />
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
+                          <View className="flex-1">
+                            <Text className="text-base font-medium text-gray-900">
+                              {material?.name || "Material desconhecido"}
+                            </Text>
+                            <Text className="text-sm text-gray-600">
+                              {materialOrder.quantity} {material?.unit || "un"}
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            onPress={() =>
+                              handleRemoveMaterial(materialOrder.id)
+                            }
+                            className="w-8 h-8 bg-red-100 rounded-full items-center justify-center ml-2"
+                          >
+                            <Ionicons name="close" size={16} color="#DC2626" />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
 
               {/* Botão para adicionar material */}
               <TouchableOpacity
@@ -1466,9 +1539,7 @@ export default function NoteDetailScreen() {
                 className="bg-gray-50 rounded-xl p-4 border-2 border-dashed border-gray-300 items-center"
               >
                 <Ionicons name="add-circle" size={24} color="#9CA3AF" />
-                <Text className="text-gray-500 mt-2">
-                  Adicionar Material
-                </Text>
+                <Text className="text-gray-500 mt-2">Adicionar Material</Text>
               </TouchableOpacity>
             </View>
 
@@ -1709,7 +1780,10 @@ export default function NoteDetailScreen() {
           {/* Content */}
           <View className="flex-1 bg-gray-50">
             {materialModalStep === "warehouse" && (
-              <ScrollView className="flex-1" contentContainerStyle={{ padding: 16 }}>
+              <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 16 }}
+              >
                 {isLoadingWarehouses ? (
                   <View className="flex-1 items-center justify-center py-20">
                     <ActivityIndicator size="large" color="#3B82F6" />
@@ -1746,7 +1820,10 @@ export default function NoteDetailScreen() {
             )}
 
             {materialModalStep === "material" && (
-              <ScrollView className="flex-1" contentContainerStyle={{ padding: 16 }}>
+              <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ padding: 16 }}
+              >
                 {isLoadingMaterials ? (
                   <View className="flex-1 items-center justify-center py-20">
                     <ActivityIndicator size="large" color="#3B82F6" />
@@ -1783,19 +1860,21 @@ export default function NoteDetailScreen() {
             )}
 
             {materialModalStep === "quantity" && (
-              <KeyboardAvoidingView 
+              <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
                 className="flex-1"
                 keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
               >
-                <ScrollView 
+                <ScrollView
                   className="flex-1 p-6"
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={{ flexGrow: 1 }}
                 >
                   {selectedMaterial && (
                     <View className="bg-white rounded-xl p-4 mb-6 border border-gray-200">
-                      <Text className="text-sm text-gray-600 mb-1">Material selecionado:</Text>
+                      <Text className="text-sm text-gray-600 mb-1">
+                        Material selecionado:
+                      </Text>
                       <Text className="text-base font-semibold text-gray-900">
                         {selectedMaterial.name}
                       </Text>
@@ -1806,7 +1885,7 @@ export default function NoteDetailScreen() {
                       )}
                     </View>
                   )}
-                  
+
                   <View className="mb-6">
                     <Text className="text-sm font-medium text-gray-700 mb-2">
                       Quantidade *
@@ -1819,7 +1898,10 @@ export default function NoteDetailScreen() {
                       returnKeyType="done"
                       blurOnSubmit={true}
                       onSubmitEditing={() => {
-                        if (materialQuantity && parseFloat(materialQuantity) > 0) {
+                        if (
+                          materialQuantity &&
+                          parseFloat(materialQuantity) > 0
+                        ) {
                           handleAddMaterial();
                         }
                       }}
@@ -1838,11 +1920,14 @@ export default function NoteDetailScreen() {
           </View>
 
           {/* Footer */}
-          <KeyboardAvoidingView 
+          <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
             keyboardVerticalOffset={0}
           >
-            <View className="bg-white px-6 py-4 border-t border-gray-200" style={{ paddingBottom: Platform.OS === "ios" ? 20 : 16 }}>
+            <View
+              className="bg-white px-6 py-4 border-t border-gray-200"
+              style={{ paddingBottom: Platform.OS === "ios" ? 20 : 16 }}
+            >
               <View className="flex-row space-x-3">
                 {materialModalStep !== "warehouse" && (
                   <TouchableOpacity
