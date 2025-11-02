@@ -1501,7 +1501,7 @@ export default function NoteDetailScreen() {
                       return (
                         <View
                           key={materialOrder.id}
-                          className="bg-gray-50 rounded-xl p-4 border border-gray-200 flex-row items-center justify-between"
+                          className="bg-gray-50 rounded-xl mb-2 p-4 border border-gray-200 flex-row items-center justify-between"
                         >
                           <View className="flex-1">
                             <Text className="text-base font-medium text-gray-900">
@@ -1577,7 +1577,7 @@ export default function NoteDetailScreen() {
                   {formData.attachments.map((attachment, index) => (
                     <View
                       key={index}
-                      className="bg-white rounded-lg p-3 border border-gray-200 flex-row items-center"
+                      className="bg-white mb-2 rounded-lg p-3 border border-gray-200 flex-row items-center"
                     >
                       <View className="flex-1 flex-row items-center">
                         {attachment.type === "image" ? (
@@ -1694,40 +1694,57 @@ export default function NoteDetailScreen() {
           </View>
 
           {/* Signature Canvas */}
-          <View className="flex-1 bg-gray-50">
-            <View className="flex-1 m-4 bg-white rounded-xl border border-gray-200">
-              <SignatureCanvas
-                ref={signatureRef}
-                onOK={handleSignature}
-                descriptionText="Assine aqui"
-                clearText="Limpar"
-                confirmText="Confirmar"
-                webStyle={`
-                  .m-signature-pad {
-                    box-shadow: none;
-                    border: none;
-                  }
-                  .m-signature-pad--body {
-                    border: none;
-                  }
-                  .m-signature-pad--footer {
-                    display: none;
-                  }
-                `}
-                style={{
-                  flex: 1,
-                  backgroundColor: "white",
-                }}
-              />
-            </View>
+          <View className="bg-white" style={{ flex: 1 }}>
+            <SignatureCanvas
+              ref={signatureRef}
+              onOK={handleSignature}
+              descriptionText="Assine aqui"
+              clearText="Limpar"
+              confirmText="Confirmar"
+              webStyle={`
+                body, html {
+                  margin: 0;
+                  padding: 0;
+                  width: 100%;
+                  height: 100%;
+                }
+                .m-signature-pad {
+                  box-shadow: none;
+                  border: none;
+                  width: 100%;
+                  height: 100%;
+                  position: absolute;
+                  top: 0;
+                  left: 0;
+                  right: 0;
+                  bottom: 0;
+                }
+                .m-signature-pad--body {
+                  border: none;
+                  height: 100%;
+                }
+                canvas {
+                  width: 100% !important;
+                  height: 100% !important;
+                  touch-action: none;
+                }
+                .m-signature-pad--footer {
+                  display: none;
+                }
+              `}
+              style={{
+                flex: 1,
+                backgroundColor: "white",
+              }}
+            />
           </View>
 
           {/* Footer */}
-          <View className="bg-white px-6 py-4 border-t border-gray-200">
+          <View className="bg-white px-6 py-3 border-t border-gray-200">
             <View className="flex-row space-x-3">
               <TouchableOpacity
                 onPress={closeSignatureModal}
-                className="flex-1 py-3 px-4 bg-gray-200 rounded-xl"
+                className="flex-1 py-3 px-4 bg-gray-200 rounded-xl mr-1"
               >
                 <Text className="text-center font-medium text-gray-700">
                   Cancelar
@@ -1735,7 +1752,7 @@ export default function NoteDetailScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={confirmSignature}
-                className="flex-1 py-3 px-4 bg-blue-500 rounded-xl"
+                className="flex-1 py-3 px-4 bg-blue-500 rounded-xl ml-1"
               >
                 <Text className="text-center font-medium text-white">
                   Confirmar Assinatura

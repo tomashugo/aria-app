@@ -211,6 +211,7 @@ export default function HomeScreen() {
             </Text>
             <Text className="text-gray-600">Bem-vindo de volta!</Text>
           </View>
+          {/* Temporariamente comentado - notificações em desenvolvimento
           <TouchableOpacity
             onPress={() => router.push("/notifications")}
             className="w-10 h-10 bg-gray-200 rounded-full items-center justify-center relative"
@@ -218,6 +219,7 @@ export default function HomeScreen() {
             <Ionicons name="notifications" size={20} color="#374151" />
             <View className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full" />
           </TouchableOpacity>
+          */}
         </View>
 
         {/* Calendar */}

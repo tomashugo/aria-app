@@ -141,6 +141,7 @@ export default function ProfileScreen() {
             Configurações
           </Text>
 
+          {/* Temporariamente comentado - notificações em desenvolvimento
           <TouchableOpacity
             onPress={() => router.push("/notifications")}
             className="flex-row items-center px-6 py-4 border-t border-gray-100"
@@ -151,6 +152,7 @@ export default function ProfileScreen() {
             </Text>
             <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
           </TouchableOpacity>
+          */}
 
           <TouchableOpacity className="flex-row items-center px-6 py-4 border-t border-gray-100">
             <Ionicons name="shield-outline" size={24} color="#6B7280" />
