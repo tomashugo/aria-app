@@ -618,6 +618,20 @@ export default function NoteDetailScreen() {
       return;
     }
 
+    // Lógica do botão "Finalizar": parar e limpar cronômetro antes de salvar
+    if (isTimerRunning && startTime) {
+      setIsTimerRunning(false);
+      setStartTime(null);
+      try {
+        await AsyncStorage.removeItem(`timer_${id}`);
+      } catch (error) {
+        // Erro silencioso ao remover timer
+      }
+    }
+
+    // Atualizar status para "completed" antes de finalizar
+    setStatus("completed");
+
     try {
       // Calculate timeSpent in minutes from elapsedTime string (HH:MM:SS)
       const timeParts = elapsedTime.split(":");
@@ -1193,7 +1207,7 @@ export default function NoteDetailScreen() {
           onPress={handleSave}
           className="w-10 h-10 bg-blue-500 rounded-full items-center justify-center"
         >
-          <Ionicons name="checkmark" size={20} color="white" />
+          <Ionicons name="save" size={20} color="white" />
         </TouchableOpacity>
       </View>
 
@@ -1362,48 +1376,26 @@ export default function NoteDetailScreen() {
 
             {/* Status Buttons */}
             <View className="space-y-6 gap-2">
-              {/* First row: Iniciar and Finalizar */}
-              <View className="flex-row space-x-8">
-                <TouchableOpacity
-                  onPress={() => handleStatusChange("in_progress")}
-                  disabled={!canChangeStatus("in_progress")}
-                  className={`flex-1 py-4 px-6 rounded-xl ${
+              {/* Botão Iniciar */}
+              <TouchableOpacity
+                onPress={() => handleStatusChange("in_progress")}
+                disabled={!canChangeStatus("in_progress")}
+                className={`py-4 px-6 rounded-xl ${
+                  canChangeStatus("in_progress")
+                    ? "bg-yellow-500"
+                    : "bg-gray-300"
+                }`}
+              >
+                <Text
+                  className={`text-center font-semibold text-base ${
                     canChangeStatus("in_progress")
-                      ? "bg-yellow-500"
-                      : "bg-gray-300"
+                      ? "text-white"
+                      : "text-gray-500"
                   }`}
                 >
-                  <Text
-                    className={`text-center font-semibold text-base ${
-                      canChangeStatus("in_progress")
-                        ? "text-white"
-                        : "text-gray-500"
-                    }`}
-                  >
-                    Iniciar
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleStatusChange("completed")}
-                  disabled={!canChangeStatus("completed")}
-                  className={`flex-1 py-4 px-6 rounded-xl ${
-                    canChangeStatus("completed")
-                      ? "bg-green-500"
-                      : "bg-gray-300"
-                  }`}
-                >
-                  <Text
-                    className={`text-center font-semibold text-base ${
-                      canChangeStatus("completed")
-                        ? "text-white"
-                        : "text-gray-500"
-                    }`}
-                  >
-                    Finalizar
-                  </Text>
-                </TouchableOpacity>
-              </View>
+                  Iniciar
+                </Text>
+              </TouchableOpacity>
 
               {/* Separator line */}
               <View className="flex-row items-center">
