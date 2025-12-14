@@ -12,9 +12,10 @@ module.exports = {
       supportsTablet: true,
       infoPlist: {
         NSLocationWhenInUseUsageDescription:
-          "Este app precisa acessar sua localização para mostrar as notas de serviço no mapa.",
+          "Este app precisa acessar sua localização para mostrar as notas de serviço no mapa e rastrear sua posição durante o turno.",
         NSLocationAlwaysAndWhenInUseUsageDescription:
-          "Este app precisa acessar sua localização para mostrar as notas de serviço no mapa.",
+          "Este app precisa acessar sua localização em background para rastrear sua posição durante o turno de trabalho.",
+        UIBackgroundModes: ["location"],
         UIViewControllerBasedStatusBarAppearance: true,
       },
     },
@@ -30,6 +31,7 @@ module.exports = {
       permissions: [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE",
@@ -64,6 +66,7 @@ module.exports = {
           },
         },
       ],
+      "expo-web-browser",
     ],
     experiments: {
       typedRoutes: true,

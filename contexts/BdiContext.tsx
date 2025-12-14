@@ -1,10 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
-  createContext,
-  ReactNode,
-  useContext,
-  useEffect,
-  useState,
+    createContext,
+    ReactNode,
+    useContext,
+    useEffect,
+    useState,
 } from "react";
 import { bdiService, Order } from "../services/bdi-service";
 import { storageService } from "../services/storage-service";
@@ -21,6 +21,7 @@ interface BdiContextData {
   clearError: () => void;
   clearCache: () => Promise<void>;
   hasServiceBasket: () => Promise<boolean>;
+  setOrdersFromServiceBasket: (orders: Order[], plannedDate: string) => Promise<void>;
 }
 
 const BdiContext = createContext<BdiContextData>({} as BdiContextData);
@@ -315,6 +316,22 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
+  async function setOrdersFromServiceBasket(ordersData: Order[], plannedDate: string): Promise<void> {
+    try {
+      setOrders(ordersData);
+      setError(null);
+
+      // Salvar no storage com plannedDate
+      const storageData: StoredBdiData = {
+        orders: ordersData,
+        plannedDate: plannedDate,
+      };
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
+    } catch (error) {
+      // Erro silencioso ao salvar no storage
+    }
+  }
+
   return (
     <BdiContext.Provider
       value={{
@@ -328,6 +345,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
         clearError,
         clearCache,
         hasServiceBasket,
+        setOrdersFromServiceBasket,
       }}
     >
       {children}

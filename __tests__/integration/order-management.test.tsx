@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { act, renderHook } from "@testing-library/react-hooks";
+import { act, renderHook } from "@testing-library/react";
 import React from "react";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { BdiProvider } from "../../contexts/BdiContext";

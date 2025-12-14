@@ -168,6 +168,11 @@ export interface CreateMaterialOrderPayload {
   orderId: string;
 }
 
+export interface CheckShiftStartedResponse {
+  shiftStarted: boolean;
+  serviceBasket: ServiceBasket | null;
+}
+
 export const bdiService = {
   /**
    * Carrega lista de service basket (ordens de serviço) autenticada
@@ -742,6 +747,61 @@ export const bdiService = {
       }
 
       const data: MaterialOrderModel = await response.json();
+      return data;
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
+  /**
+   * Verifica se o turno já foi iniciado para o usuário na data especificada
+   */
+  async checkShiftStarted(
+    accessToken: string,
+    accountId: string,
+    date: string // formato YYYY-MM-DD
+  ): Promise<CheckShiftStartedResponse> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      const response = await fetch(
+        `${API_BASE_URL}/app/check-shift-started/${accountId}/${date}`,
+        {
+          method: "GET",
+          headers: {
+            ...DEFAULT_HEADERS,
+            Authorization: `Bearer ${accessToken}`,
+          },
+          signal: controller.signal,
+        }
+      );
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.message || "Erro ao verificar status do turno"
+        );
+      }
+
+      const data: CheckShiftStartedResponse = await response.json();
       return data;
     } catch (error) {
       if (error instanceof Error) {

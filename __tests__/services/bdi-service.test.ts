@@ -1,8 +1,9 @@
 import { bdiService } from "../../services/bdi-service";
 import {
-  mockFinalizeOrderPayload,
-  mockNotInspectedOrderPayload,
-  mockOrder,
+    mockFinalizeOrderPayload,
+    mockNotInspectedOrderPayload,
+    mockOrder,
+    mockServiceBasket,
 } from "../mocks/data";
 import { mockHandlers, resetMocks } from "../mocks/handlers";
 
@@ -359,6 +360,137 @@ describe("bdi-service", () => {
       // This test ensures the service doesn't accept empty required fields
       expect(invalidPayload.id).toBe("");
       expect(invalidPayload.note).toBe("");
+    });
+  });
+
+  describe("checkShiftStarted", () => {
+    const accessToken = "valid-token";
+    const accountId = "user-123";
+    const today = "2024-01-15";
+
+    it("should return shiftStarted: true when shift was already started", async () => {
+      mockHandlers.checkShiftStarted.shiftStarted();
+
+      const result = await bdiService.checkShiftStarted(
+        accessToken,
+        accountId,
+        today
+      );
+
+      expect(result.shiftStarted).toBe(true);
+      expect(result.serviceBasket).toEqual(mockServiceBasket);
+      expect(fetch).toHaveBeenCalledWith(
+        `http://localhost:3000/api/app/check-shift-started/${accountId}/${today}`,
+        expect.objectContaining({
+          method: "GET",
+          headers: expect.objectContaining({
+            Authorization: `Bearer ${accessToken}`,
+          }),
+        })
+      );
+    });
+
+    it("should return shiftStarted: false when shift was not started", async () => {
+      mockHandlers.checkShiftStarted.shiftNotStarted();
+
+      const result = await bdiService.checkShiftStarted(
+        accessToken,
+        accountId,
+        today
+      );
+
+      expect(result.shiftStarted).toBe(false);
+      expect(result.serviceBasket).toBeNull();
+    });
+
+    it("should throw error for API error", async () => {
+      mockHandlers.checkShiftStarted.error(500);
+
+      await expect(
+        bdiService.checkShiftStarted(accessToken, accountId, today)
+      ).rejects.toThrow("Erro ao verificar status do turno");
+    });
+
+    it("should throw error for network failure", async () => {
+      mockHandlers.checkShiftStarted.networkError();
+
+      await expect(
+        bdiService.checkShiftStarted(accessToken, accountId, today)
+      ).rejects.toThrow(
+        "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+      );
+    });
+
+    it("should throw error for timeout", async () => {
+      mockHandlers.checkShiftStarted.timeout();
+
+      await expect(
+        bdiService.checkShiftStarted(accessToken, accountId, today)
+      ).rejects.toThrow(
+        "Timeout da conexão. Verifique sua internet e tente novamente."
+      );
+    });
+  });
+
+  describe("Shift Persistence After Login/Logout", () => {
+    const accessToken = "valid-token";
+    const accountId = "user-123";
+
+    it("should correctly identify shift started after user re-login on same day", async () => {
+      // Simulate: user started shift, logged out, logged in again
+      // The backend should return shiftStarted: true
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+      mockHandlers.checkShiftStarted.shiftStarted();
+
+      const result = await bdiService.checkShiftStarted(
+        accessToken,
+        accountId,
+        todayStr
+      );
+
+      expect(result.shiftStarted).toBe(true);
+      expect(result.serviceBasket).toBeDefined();
+      expect(result.serviceBasket?.orders).toHaveLength(1);
+    });
+
+    it("should correctly identify shift not started for new user on same device", async () => {
+      // Simulate: different user logs in on same device
+      // The backend should return shiftStarted: false for this user
+      const differentAccountId = "user-456";
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+      mockHandlers.checkShiftStarted.shiftNotStarted();
+
+      const result = await bdiService.checkShiftStarted(
+        accessToken,
+        differentAccountId,
+        todayStr
+      );
+
+      expect(result.shiftStarted).toBe(false);
+      expect(result.serviceBasket).toBeNull();
+    });
+
+    it("should correctly identify shift not started on different day", async () => {
+      // Simulate: user started shift yesterday, now it's a new day
+      // The backend should return shiftStarted: false
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+
+      mockHandlers.checkShiftStarted.shiftNotStarted();
+
+      const result = await bdiService.checkShiftStarted(
+        accessToken,
+        accountId,
+        tomorrowStr
+      );
+
+      expect(result.shiftStarted).toBe(false);
+      expect(result.serviceBasket).toBeNull();
     });
   });
 });

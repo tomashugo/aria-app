@@ -3,6 +3,14 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock")
 );
 
+// Mock expo-file-system
+jest.mock("expo-file-system/legacy", () => ({
+  cacheDirectory: "/tmp/cache/",
+  writeAsStringAsync: jest.fn(),
+  getInfoAsync: jest.fn(() => Promise.resolve({ exists: true })),
+  deleteAsync: jest.fn(),
+}));
+
 // Mock expo-router
 jest.mock("expo-router", () => ({
   useRouter: () => ({

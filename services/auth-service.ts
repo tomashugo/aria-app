@@ -59,8 +59,26 @@ export const authService = {
       clearTimeout(loginTimeout);
 
       if (!loginResponse.ok) {
-        const errorData = await loginResponse.json().catch(() => ({}));
-        throw new Error(errorData.message || "Erro ao fazer login");
+        let errorMessage = "Erro ao fazer login";
+        
+        // Tentar obter mensagem de erro do servidor
+        try {
+          const errorData = await loginResponse.json();
+          errorMessage = errorData.message || errorData.error || errorMessage;
+        } catch {
+          // Se não conseguir fazer parse do JSON, usar mensagem baseada no status
+          if (loginResponse.status === 401) {
+            errorMessage = "Credenciais inválidas. Verifique seu email e senha.";
+          } else if (loginResponse.status === 404) {
+            errorMessage = "Servidor não encontrado. Verifique se o servidor está rodando.";
+          } else if (loginResponse.status >= 500) {
+            errorMessage = "Erro no servidor. Tente novamente mais tarde.";
+          } else {
+            errorMessage = `Erro ao fazer login (${loginResponse.status})`;
+          }
+        }
+        
+        throw new Error(errorMessage);
       }
 
       const loginData: LoginResponse = await loginResponse.json();
@@ -111,14 +129,24 @@ export const authService = {
       };
     } catch (error) {
       if (error instanceof Error) {
+        // Se já é um erro tratado (lançado acima), apenas repassa
+        if (error.message && !error.message.includes("Erro ao fazer login") && !error.message.includes("Erro ao carregar")) {
+          throw error;
+        }
+        
         if (error.name === "AbortError") {
           throw new Error(
             "Timeout da conexão. Verifique sua internet e tente novamente."
           );
         }
-        if (error.message.includes("Network request failed")) {
+        if (error.message.includes("Network request failed") || error.message.includes("Failed to connect")) {
           throw new Error(
-            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+            `Erro de rede. Não foi possível conectar ao servidor em ${API_BASE_URL}. Verifique se o servidor está rodando e sua conexão com a internet.`
+          );
+        }
+        if (error.message.includes("JSON")) {
+          throw new Error(
+            "Erro ao processar resposta do servidor. Verifique se o servidor está funcionando corretamente."
           );
         }
         throw error;

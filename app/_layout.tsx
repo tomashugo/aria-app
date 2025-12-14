@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
+    DarkTheme,
+    DefaultTheme,
+    ThemeProvider,
 } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -15,7 +15,11 @@ import "./globals.css";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { BdiProvider, useBdi } from "@/contexts/BdiContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useLocationTracking } from "@/hooks/use-location-tracking";
+import { bdiService } from "@/services/bdi-service";
 import { storageService } from "@/services/storage-service";
+// Importar a task de localização para registrá-la antes do app iniciar
+import "@/tasks/location-task";
 
 export const unstable_settings = {
   anchor: "(tabs)",
@@ -23,41 +27,82 @@ export const unstable_settings = {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { isLoading, isAuthenticated } = useAuth();
-  const { hasServiceBasket } = useBdi();
+  const { isLoading, isAuthenticated, user } = useAuth();
+  const { hasServiceBasket, setOrdersFromServiceBasket } = useBdi();
   const segments = useSegments();
   const router = useRouter();
 
+  // Iniciar rastreamento de localização quando usuário estiver autenticado
+  useLocationTracking();
+
   const checkShiftAndNavigate = useCallback(async () => {
-    // CRITICAL: Always check shift status for the current user
-    // Don't rely on cached data that might belong to a different user
-    const isShiftStarted = await storageService.isShiftStartedToday();
+    if (!user?.accessToken || !user?.id) {
+      return;
+    }
 
-    if (!isShiftStarted) {
-      // Verificar se existe service basket em cache para o usuário atual
-      const hasBasket = await hasServiceBasket();
+    // Format today's date as YYYY-MM-DD
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
-      if (!hasBasket) {
-        // Não existe service basket, redirecionar para início de turno
+    try {
+      // Check shift status with backend (source of truth)
+      const shiftStatus = await bdiService.checkShiftStarted(
+        user.accessToken,
+        user.id,
+        todayStr
+      );
+
+      if (shiftStatus.shiftStarted) {
+        // Turno já iniciado no backend
+        // Usar o serviceBasket retornado pelo backend
+        if (shiftStatus.serviceBasket?.orders) {
+          await setOrdersFromServiceBasket(
+            shiftStatus.serviceBasket.orders,
+            shiftStatus.serviceBasket.plannedDate
+          );
+        }
+        // Prosseguir normalmente
+        const currentRoute = segments[0];
+        if (currentRoute !== "(tabs)" && currentRoute !== "shift-start") {
+          router.replace("/(tabs)");
+        }
+      } else {
+        // Turno não iniciado, redirecionar para início de turno
         const currentRoute = segments[0];
         if (currentRoute !== "shift-start") {
           router.replace("/shift-start");
         }
+      }
+    } catch (error) {
+      // Fallback para cache local em caso de erro de rede (modo offline)
+      const isShiftStarted = await storageService.isShiftStartedToday();
+
+      if (!isShiftStarted) {
+        // Verificar se existe service basket em cache para o usuário atual
+        const hasBasket = await hasServiceBasket();
+
+        if (!hasBasket) {
+          // Não existe service basket, redirecionar para início de turno
+          const currentRoute = segments[0];
+          if (currentRoute !== "shift-start") {
+            router.replace("/shift-start");
+          }
+        } else {
+          // Existe service basket, prosseguir normalmente
+          const currentRoute = segments[0];
+          if (currentRoute !== "(tabs)") {
+            router.replace("/(tabs)");
+          }
+        }
       } else {
-        // Existe service basket, prosseguir normalmente
+        // Turno já iniciado localmente, prosseguir normalmente
         const currentRoute = segments[0];
-        if (currentRoute !== "(tabs)") {
+        if (currentRoute !== "(tabs)" && currentRoute !== "shift-start") {
           router.replace("/(tabs)");
         }
       }
-    } else {
-      // Turno já iniciado, prosseguir normalmente
-      const currentRoute = segments[0];
-      if (currentRoute !== "(tabs)" && currentRoute !== "shift-start") {
-        router.replace("/(tabs)");
-      }
     }
-  }, [hasServiceBasket, segments, router]);
+  }, [user, hasServiceBasket, setOrdersFromServiceBasket, segments, router]);
 
   // Redirecionar baseado no estado de autenticação e turno
   useEffect(() => {

@@ -1,12 +1,12 @@
 import { LoginCredentials, User } from "../../services/auth-service";
 import {
-  ConsumerUnit,
-  Contract,
-  Order,
-  Partner,
-  ServiceBasket,
-  ServiceType,
-  Status,
+    ConsumerUnit,
+    Contract,
+    Order,
+    Partner,
+    ServiceBasket,
+    ServiceType,
+    Status,
 } from "../../services/bdi-service";
 
 // Mock data for authentication
@@ -190,4 +190,15 @@ export const mockFinalizeOrderPayload = {
 export const mockNotInspectedOrderPayload = {
   id: "order-123",
   note: "Não foi possível inspecionar",
+};
+
+// Mock check shift started responses
+export const mockCheckShiftStartedResponse = {
+  shiftStarted: true,
+  serviceBasket: mockServiceBasket,
+};
+
+export const mockCheckShiftNotStartedResponse = {
+  shiftStarted: false,
+  serviceBasket: null,
 };

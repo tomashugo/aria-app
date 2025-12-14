@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, act } from '@testing-library/react-hooks';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth-service';
@@ -43,10 +43,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockResolvedValue(mockUser);
       mockAuthService.logout.mockResolvedValue();
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -75,10 +77,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockResolvedValue(mockUser);
       mockAuthService.logout.mockRejectedValue(new Error('Logout service failed'));
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -129,10 +133,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockResolvedValue(mockUser);
       mockStorageService.clearAllData.mockResolvedValue();
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -168,10 +174,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockResolvedValue(mockUser);
       mockStorageService.clearAllData.mockRejectedValue(new Error('Clear data failed'));
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -198,10 +206,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockResolvedValue(mockUser);
       mockAuthService.logout.mockResolvedValue();
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load and token validation
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -224,10 +234,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockRejectedValue(new Error('Invalid token'));
       mockAuthService.logout.mockResolvedValue();
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load - should clear invalid token
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toBeNull();
       expect(result.current.isAuthenticated).toBe(false);
@@ -250,10 +262,12 @@ describe('Integration: Logout Flow', () => {
       // Mock storage error during logout
       jest.spyOn(AsyncStorage, 'multiRemove').mockRejectedValueOnce(new Error('Storage error'));
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -277,10 +291,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.loadAccount.mockResolvedValue(mockUser);
       mockAuthService.logout.mockResolvedValue();
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -308,10 +324,12 @@ describe('Integration: Logout Flow', () => {
       mockAuthService.logout.mockResolvedValue();
       mockStorageService.clearAllData.mockResolvedValue();
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);
@@ -345,10 +363,12 @@ describe('Integration: Logout Flow', () => {
         new Promise(resolve => setTimeout(resolve, 100))
       );
 
-      const { result, waitForNextUpdate } = renderLogoutFlow();
+      const { result } = renderLogoutFlow();
 
       // Wait for initial load
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isAuthenticated).toBe(true);

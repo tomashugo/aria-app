@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, act } from '@testing-library/react-hooks';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider, useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth-service';
@@ -49,9 +49,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toEqual(mockUser);
       expect(result.current.isLoading).toBe(false);
@@ -72,9 +74,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toBeNull();
       expect(result.current.isLoading).toBe(false);
@@ -88,9 +92,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate();
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
 
       expect(result.current.user).toBeNull();
       expect(result.current.isLoading).toBe(false);
@@ -106,9 +112,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate(); // Wait for initial load
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      }); // Wait for initial load
 
       await act(async () => {
         await result.current.signIn(mockLoginCredentials);
@@ -133,9 +141,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate(); // Wait for initial load
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      }); // Wait for initial load
 
       await expect(
         act(async () => {
@@ -160,9 +170,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate(); // Wait for initial load
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      }); // Wait for initial load
 
       await act(async () => {
         await result.current.signOut();
@@ -191,9 +203,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate(); // Wait for initial load
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      }); // Wait for initial load
 
       await act(async () => {
         await result.current.signOut();
@@ -222,9 +236,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate(); // Wait for initial load
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      }); // Wait for initial load
 
       await act(async () => {
         await result.current.clearAllData();
@@ -242,9 +258,11 @@ describe('AuthContext', () => {
         <AuthProvider>{children}</AuthProvider>
       );
 
-      const { result, waitForNextUpdate } = renderHook(() => useAuth(), { wrapper });
+      const { result } = renderHook(() => useAuth(), { wrapper });
 
-      await waitForNextUpdate(); // Wait for initial load
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      }); // Wait for initial load
 
       await expect(
         act(async () => {
