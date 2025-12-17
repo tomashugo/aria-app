@@ -1,5 +1,6 @@
 import * as Location from "expo-location";
 import { API_BASE_URL, API_TIMEOUT, DEFAULT_HEADERS } from "../config/api";
+import { syncService } from "./sync-service";
 
 export interface LocationPayload {
   latitude: number;
@@ -65,8 +66,36 @@ export const locationService = {
       );
     }
   },
+
+  /**
+   * Envia a localização com fallback para buffer offline
+   * Se a rede falhar, salva a localização para sincronização posterior
+   */
+  async sendLocationWithOfflineSupport(
+    accessToken: string,
+    location: Location.LocationObject
+  ): Promise<{ sent: boolean; buffered: boolean }> {
+    const timestamp = new Date().toISOString();
+
+    const payload: LocationPayload = {
+      latitude: location.coords.latitude,
+      longitude: location.coords.longitude,
+      timestamp: timestamp,
+    };
+
+    try {
+      await this.sendLocationToBackend(accessToken, location);
+      return { sent: true, buffered: false };
+    } catch (error) {
+      // Se falhar, salvar no buffer para sincronização posterior
+      try {
+        await syncService.addLocationToBuffer(accessToken, payload);
+        return { sent: false, buffered: true };
+      } catch (bufferError) {
+        console.warn("Erro ao salvar localização no buffer:", bufferError);
+        return { sent: false, buffered: false };
+      }
+    }
+  },
 };
-
-
-
 

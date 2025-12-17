@@ -1,14 +1,12 @@
 import fetchMock from "jest-fetch-mock";
 import {
-    mockCheckShiftNotStartedResponse,
-    mockCheckShiftStartedResponse,
-    mockErrorResponse,
-    mockLoadAccountResponse,
-    mockLoadBdiResponse,
-    mockLoadServiceBasketResponse,
-    mockLoginResponse,
-    mockNetworkError,
-    mockTimeoutError,
+  mockErrorResponse,
+  mockLoadAccountResponse,
+  mockLoadBdiResponse,
+  mockLoadServiceBasketResponse,
+  mockLoginResponse,
+  mockNetworkError,
+  mockTimeoutError,
 } from "./data";
 
 // Setup fetch mock
@@ -132,27 +130,6 @@ export const mockHandlers = {
     error: (status = 400) => {
       fetchMock.mockResponseOnce(
         JSON.stringify({ message: "Erro ao marcar como não inspecionada" }),
-        { status }
-      );
-    },
-    networkError: () => {
-      fetchMock.mockRejectOnce(mockNetworkError);
-    },
-    timeout: () => {
-      fetchMock.mockRejectOnce(mockTimeoutError);
-    },
-  },
-
-  checkShiftStarted: {
-    shiftStarted: () => {
-      fetchMock.mockResponseOnce(JSON.stringify(mockCheckShiftStartedResponse));
-    },
-    shiftNotStarted: () => {
-      fetchMock.mockResponseOnce(JSON.stringify(mockCheckShiftNotStartedResponse));
-    },
-    error: (status = 500) => {
-      fetchMock.mockResponseOnce(
-        JSON.stringify({ message: "Erro ao verificar status do turno" }),
         { status }
       );
     },

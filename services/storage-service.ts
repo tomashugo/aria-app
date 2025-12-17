@@ -9,6 +9,10 @@ const STORAGE_KEYS = {
   TIMER_DATA: "@aria:timer_data",
   SHIFT_START_DATE: "@aria:shift_start_date",
   VEHICLE_PLATE: "@aria:vehicle_plate",
+  // Chaves para sincronização offline
+  PENDING_SYNC_QUEUE: "@aria:pending_sync_queue",
+  SYNCED_IDS: "@aria:synced_ids",
+  PENDING_LOCATIONS: "@aria:pending_locations",
 };
 
 export const storageService = {
@@ -47,6 +51,9 @@ export const storageService = {
         STORAGE_KEYS.TIMER_DATA,
         STORAGE_KEYS.SHIFT_START_DATE,
         STORAGE_KEYS.VEHICLE_PLATE,
+        STORAGE_KEYS.PENDING_SYNC_QUEUE,
+        STORAGE_KEYS.SYNCED_IDS,
+        STORAGE_KEYS.PENDING_LOCATIONS,
       ];
 
       await AsyncStorage.multiRemove(knownKeys);

@@ -37,10 +37,10 @@ export function useLocationTracking() {
           return;
         }
 
-        // Enviar localização imediatamente
+        // Enviar localização imediatamente (com suporte offline)
         try {
           const currentLocation = await Location.getCurrentPositionAsync({});
-          await locationService.sendLocationToBackend(
+          await locationService.sendLocationWithOfflineSupport(
             user.accessToken,
             currentLocation
           );
@@ -73,7 +73,7 @@ export function useLocationTracking() {
 
             try {
               const currentLocation = await Location.getCurrentPositionAsync({});
-              await locationService.sendLocationToBackend(
+              await locationService.sendLocationWithOfflineSupport(
                 user.accessToken,
                 currentLocation
               );
@@ -103,6 +103,10 @@ export function useLocationTracking() {
     };
   }, [isAuthenticated, user?.accessToken]);
 }
+
+
+
+
 
 
 

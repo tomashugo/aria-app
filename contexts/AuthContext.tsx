@@ -18,7 +18,7 @@ interface AuthContextData {
   clearAllData: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextData>({} as AuthContextData);
+const AuthContext = createContext<AuthContextData | null>(null);
 
 const USER_STORAGE_KEY = "@aria:user";
 const TOKEN_STORAGE_KEY = "@aria:accessToken";

@@ -27,9 +27,10 @@ const mockAuthContext = {
   clearAllData: jest.fn(),
 };
 
-jest
-  .mocked(require("../../contexts/AuthContext").useAuth)
-  .mockReturnValue(mockAuthContext);
+jest.mock("../../contexts/AuthContext", () => ({
+  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
+  useAuth: () => mockAuthContext,
+}));
 
 describe("Integration: Order Management Flow", () => {
   beforeEach(() => {
@@ -214,9 +215,12 @@ describe("Integration: Order Management Flow", () => {
 
     it("should fallback to cache when API fails", async () => {
       const cachedOrders = [mockOrder];
+      // BdiContext stores orders in format { orders, plannedDate }
+      const today = new Date();
+      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       await AsyncStorage.setItem(
         "@aria:bdi_orders",
-        JSON.stringify(cachedOrders)
+        JSON.stringify({ orders: cachedOrders, plannedDate })
       );
 
       mockHandlers.loadServiceBasket.networkError();
@@ -305,9 +309,11 @@ describe("Integration: Order Management Flow", () => {
         await result.current.updateOrder(mockOrder.id, updatedOrder);
       });
 
-      // Verify storage was updated
-      const savedOrders = await AsyncStorage.getItem("@aria:bdi_orders");
-      expect(savedOrders).toBe(JSON.stringify([updatedOrder]));
+      // Verify storage was updated (format includes plannedDate)
+      const savedData = await AsyncStorage.getItem("@aria:bdi_orders");
+      expect(savedData).not.toBeNull();
+      const parsedData = JSON.parse(savedData!);
+      expect(parsedData.orders).toEqual([updatedOrder]);
     });
 
     it("should clear cache when requested", async () => {
@@ -330,9 +336,11 @@ describe("Integration: Order Management Flow", () => {
     });
 
     it("should check if service basket exists", async () => {
+      const today = new Date();
+      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       await AsyncStorage.setItem(
         "@aria:bdi_orders",
-        JSON.stringify([mockOrder])
+        JSON.stringify({ orders: [mockOrder], plannedDate })
       );
 
       const { result } = renderOrderManagementFlow();
@@ -369,11 +377,13 @@ describe("Integration: Order Management Flow", () => {
       );
     });
 
-    it("should clear cache before loading fresh service basket", async () => {
-      // Set up cached data
+    it("should replace cache when loading fresh service basket", async () => {
+      // Set up cached data with proper format
+      const today = new Date();
+      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       await AsyncStorage.setItem(
         "@aria:bdi_orders",
-        JSON.stringify([mockOrder])
+        JSON.stringify({ orders: [mockOrder], plannedDate })
       );
 
       mockHandlers.loadServiceBasket.success();
@@ -385,9 +395,11 @@ describe("Integration: Order Management Flow", () => {
         await result.current.loadServiceBasketToday();
       });
 
-      // Verify cache was cleared
+      // Verify cache was replaced with new data (empty orders)
       const cachedData = await AsyncStorage.getItem("@aria:bdi_orders");
-      expect(cachedData).toBeNull();
+      expect(cachedData).not.toBeNull();
+      const parsedData = JSON.parse(cachedData!);
+      expect(parsedData.orders).toEqual([]);
     });
   });
 

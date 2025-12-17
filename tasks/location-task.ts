@@ -23,8 +23,9 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
         const accessToken = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
 
         if (accessToken) {
-          // Enviar localização para o backend
-          await locationService.sendLocationToBackend(accessToken, location);
+          // Enviar localização para o backend com suporte offline
+          // Se falhar, será automaticamente salvo no buffer para sincronização posterior
+          await locationService.sendLocationWithOfflineSupport(accessToken, location);
         }
       } catch (error) {
         // Erro silencioso - não interrompe o fluxo
@@ -35,6 +36,4 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
 });
 
 export { LOCATION_TASK_NAME };
-
-
 

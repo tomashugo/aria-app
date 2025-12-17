@@ -1,10 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor, screen } from "@testing-library/react";
 import React from "react";
+import { Alert } from "react-native";
 import LoginScreen from "../../app/login";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { authService } from "../../services/auth-service";
-import { storageService } from "../../services/storage-service";
 import { mockLoginCredentials, mockUser } from "../mocks/data";
 import { mockHandlers, resetMocks } from "../mocks/handlers";
 
@@ -14,20 +14,22 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 
 jest.mock("../../services/auth-service");
-jest.mock("../../services/storage-service");
 
 const mockAuthService = authService as jest.Mocked<typeof authService>;
-const mockStorageService = storageService as jest.Mocked<typeof storageService>;
 
 // Mock Alert
-const mockAlert = require("react-native").Alert
-  .alert as jest.MockedFunction<any>;
+let mockAlert: jest.SpyInstance;
 
 describe("Integration: Login Flow", () => {
   beforeEach(() => {
     AsyncStorage.clear();
     jest.clearAllMocks();
     resetMocks();
+    mockAlert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    mockAlert.mockRestore();
   });
 
   const renderLoginFlow = () => {
@@ -46,25 +48,21 @@ describe("Integration: Login Flow", () => {
 
       mockAuthService.login.mockResolvedValue(mockUser);
 
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Fill login form
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: mockLoginCredentials.email },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
 
       // Submit login
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
-        expect(mockAuthService.login).toHaveBeenCalledWith(
-          mockLoginCredentials
-        );
+        expect(mockAuthService.login).toHaveBeenCalledWith(mockLoginCredentials);
       });
 
       // Verify user data is saved to storage
@@ -84,20 +82,18 @@ describe("Integration: Login Flow", () => {
       const loginError = new Error("Credenciais inválidas");
       mockAuthService.login.mockRejectedValue(loginError);
 
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Fill login form
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: mockLoginCredentials.email },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
 
       // Submit login
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
         expect(mockAlert).toHaveBeenCalledWith(
@@ -125,20 +121,18 @@ describe("Integration: Login Flow", () => {
         )
       );
 
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Fill login form
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: mockLoginCredentials.email },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
 
       // Submit login
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
         expect(mockAlert).toHaveBeenCalledWith(
@@ -156,20 +150,18 @@ describe("Integration: Login Flow", () => {
         )
       );
 
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Fill login form
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: mockLoginCredentials.email },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
 
       // Submit login
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
         expect(mockAlert).toHaveBeenCalledWith(
@@ -183,27 +175,24 @@ describe("Integration: Login Flow", () => {
       mockHandlers.login.success();
 
       // Mock load account response with non-OPERATIONAL user
-      const nonOperationalUser = { ...mockUser, userType: "ADMIN" };
       mockAuthService.login.mockRejectedValue(
         new Error(
           "Acesso negado. Apenas usuários operacionais podem acessar o sistema."
         )
       );
 
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Fill login form
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: mockLoginCredentials.email },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
 
       // Submit login
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
         expect(mockAlert).toHaveBeenCalledWith(
@@ -216,18 +205,16 @@ describe("Integration: Login Flow", () => {
 
   describe("Form Validation Integration", () => {
     it("should validate email format before attempting login", async () => {
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Try with invalid email
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        "invalid-email"
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: "invalid-email" },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
         expect(mockAlert).toHaveBeenCalledWith(
@@ -241,10 +228,10 @@ describe("Integration: Login Flow", () => {
     });
 
     it("should validate required fields before attempting login", async () => {
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Try with empty fields
-      fireEvent.press(getByText("Entrar"));
+      fireEvent.click(screen.getByText("Entrar"));
 
       await waitFor(() => {
         expect(mockAlert).toHaveBeenCalledWith(
@@ -258,75 +245,6 @@ describe("Integration: Login Flow", () => {
     });
   });
 
-  describe("Clear Data Integration", () => {
-    it("should clear all app data when confirmed", async () => {
-      mockStorageService.clearAllData.mockResolvedValue();
-
-      const { getByText } = renderLoginFlow();
-
-      // Press clear data button
-      fireEvent.press(getByText("🗑️ Limpar Dados do App"));
-
-      // Confirm in dialog
-      await waitFor(() => {
-        expect(mockAlert).toHaveBeenCalledWith(
-          "Limpar Dados",
-          "Isso irá apagar todos os dados armazenados no app (login, BDI, formulários, etc.). Deseja continuar?",
-          expect.arrayContaining([
-            expect.objectContaining({ text: "Cancelar", style: "cancel" }),
-            expect.objectContaining({ text: "Limpar", style: "destructive" }),
-          ])
-        );
-      });
-
-      // Simulate pressing "Limpar" button
-      const alertCall = mockAlert.mock.calls[0];
-      const clearButton = alertCall[2]?.find(
-        (button: any) => button.text === "Limpar"
-      );
-
-      if (clearButton?.onPress) {
-        await clearButton.onPress();
-      }
-
-      await waitFor(() => {
-        expect(mockStorageService.clearAllData).toHaveBeenCalled();
-        expect(mockAlert).toHaveBeenCalledWith(
-          "Sucesso",
-          "Todos os dados foram limpos com sucesso!"
-        );
-      });
-    });
-
-    it("should handle clear data failure gracefully", async () => {
-      mockStorageService.clearAllData.mockRejectedValue(
-        new Error("Storage error")
-      );
-
-      const { getByText } = renderLoginFlow();
-
-      // Press clear data button
-      fireEvent.press(getByText("🗑️ Limpar Dados do App"));
-
-      // Simulate pressing "Limpar" button
-      const alertCall = mockAlert.mock.calls[0];
-      const clearButton = alertCall[2]?.find(
-        (button: any) => button.text === "Limpar"
-      );
-
-      if (clearButton?.onPress) {
-        await clearButton.onPress();
-      }
-
-      await waitFor(() => {
-        expect(mockAlert).toHaveBeenCalledWith(
-          "Erro",
-          "Erro ao limpar dados do app"
-        );
-      });
-    });
-  });
-
   describe("Loading States Integration", () => {
     it("should show loading state during login process", async () => {
       // Mock delayed response
@@ -334,52 +252,25 @@ describe("Integration: Login Flow", () => {
         () => new Promise((resolve) => setTimeout(() => resolve(mockUser), 100))
       );
 
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
+      renderLoginFlow();
 
       // Fill form and submit
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
-      fireEvent.press(getByText("Entrar"));
-
-      // Check loading state
-      expect(getByText("Entrar")).toBeTruthy(); // Button should show loading indicator
+      fireEvent.change(screen.getByPlaceholderText("seu@email.com"), {
+        target: { value: mockLoginCredentials.email },
+      });
+      fireEvent.change(screen.getByPlaceholderText("••••••••"), {
+        target: { value: mockLoginCredentials.password },
+      });
+      
+      // Button should say "Entrar" before clicking
+      expect(screen.getByText("Entrar")).toBeTruthy();
+      
+      fireEvent.click(screen.getByText("Entrar"));
 
       // Wait for completion
       await waitFor(() => {
         expect(mockAuthService.login).toHaveBeenCalled();
       });
-    });
-
-    it("should disable form inputs during loading", async () => {
-      mockAuthService.login.mockImplementation(
-        () => new Promise((resolve) => setTimeout(() => resolve(mockUser), 100))
-      );
-
-      const { getByPlaceholderText, getByText } = renderLoginFlow();
-
-      // Fill form and submit
-      fireEvent.changeText(
-        getByPlaceholderText("seu@email.com"),
-        mockLoginCredentials.email
-      );
-      fireEvent.changeText(
-        getByPlaceholderText("••••••••"),
-        mockLoginCredentials.password
-      );
-      fireEvent.press(getByText("Entrar"));
-
-      // Check that inputs are disabled
-      const emailInput = getByPlaceholderText("seu@email.com");
-      const passwordInput = getByPlaceholderText("••••••••");
-
-      expect(emailInput.props.editable).toBe(false);
-      expect(passwordInput.props.editable).toBe(false);
     });
   });
 });

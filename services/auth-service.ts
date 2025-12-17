@@ -129,11 +129,7 @@ export const authService = {
       };
     } catch (error) {
       if (error instanceof Error) {
-        // Se já é um erro tratado (lançado acima), apenas repassa
-        if (error.message && !error.message.includes("Erro ao fazer login") && !error.message.includes("Erro ao carregar")) {
-          throw error;
-        }
-        
+        // Verificar erros de rede/conexão primeiro
         if (error.name === "AbortError") {
           throw new Error(
             "Timeout da conexão. Verifique sua internet e tente novamente."
@@ -141,7 +137,7 @@ export const authService = {
         }
         if (error.message.includes("Network request failed") || error.message.includes("Failed to connect")) {
           throw new Error(
-            `Erro de rede. Não foi possível conectar ao servidor em ${API_BASE_URL}. Verifique se o servidor está rodando e sua conexão com a internet.`
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
           );
         }
         if (error.message.includes("JSON")) {
@@ -149,6 +145,7 @@ export const authService = {
             "Erro ao processar resposta do servidor. Verifique se o servidor está funcionando corretamente."
           );
         }
+        // Se é um erro já tratado (lançado acima), apenas repassa
         throw error;
       }
       throw new Error(

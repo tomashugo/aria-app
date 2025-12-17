@@ -21,6 +21,7 @@ describe('AuthContext', () => {
   beforeEach(() => {
     AsyncStorage.clear();
     jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   describe('AuthProvider', () => {
@@ -86,7 +87,8 @@ describe('AuthContext', () => {
     });
 
     it('should handle storage errors gracefully', async () => {
-      jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('Storage error'));
+      // Mock getItem to reject once, then work normally
+      (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error('Storage error'));
 
       const wrapper = ({ children }: { children: React.ReactNode }) => (
         <AuthProvider>{children}</AuthProvider>
@@ -184,11 +186,11 @@ describe('AuthContext', () => {
       expect(result.current.isAuthenticated).toBe(false);
       expect(mockAuthService.logout).toHaveBeenCalled();
 
-      // Check if storage was cleared
+      // Check if storage was cleared (mock returns undefined instead of null)
       const savedUser = await AsyncStorage.getItem('@aria:user');
       const savedToken = await AsyncStorage.getItem('@aria:accessToken');
-      expect(savedUser).toBeNull();
-      expect(savedToken).toBeNull();
+      expect(savedUser).toBeFalsy();
+      expect(savedToken).toBeFalsy();
     });
 
     it('should clear user even when logout service fails', async () => {
@@ -216,11 +218,11 @@ describe('AuthContext', () => {
       expect(result.current.user).toBeNull();
       expect(result.current.isAuthenticated).toBe(false);
 
-      // Check if storage was still cleared
+      // Check if storage was still cleared (mock returns undefined instead of null)
       const savedUser = await AsyncStorage.getItem('@aria:user');
       const savedToken = await AsyncStorage.getItem('@aria:accessToken');
-      expect(savedUser).toBeNull();
-      expect(savedToken).toBeNull();
+      expect(savedUser).toBeFalsy();
+      expect(savedToken).toBeFalsy();
     });
   });
 
@@ -274,11 +276,21 @@ describe('AuthContext', () => {
 
   describe('useAuth hook', () => {
     it('should throw error when used outside AuthProvider', () => {
-      const { result } = renderHook(() => useAuth());
-
-      expect(result.error).toEqual(
-        new Error('useAuth must be used within an AuthProvider')
-      );
+      // Suppress console.error for this test since we expect an error
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      
+      // Use try-catch to capture the error from renderHook
+      let caughtError: Error | null = null;
+      try {
+        renderHook(() => useAuth());
+      } catch (error) {
+        caughtError = error as Error;
+      }
+      
+      expect(caughtError).not.toBeNull();
+      expect(caughtError?.message).toBe('useAuth must be used within an AuthProvider');
+      
+      consoleSpy.mockRestore();
     });
   });
 });

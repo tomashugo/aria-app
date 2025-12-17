@@ -23,6 +23,7 @@ import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useBdi } from "../../../contexts/BdiContext";
+import { useSyncManager } from "../../../hooks/use-sync-manager";
 import {
   Attachment,
   bdiService,
@@ -33,6 +34,7 @@ import {
   NotInspectedOrderPayload,
   WarehouseModel,
 } from "../../../services/bdi-service";
+import { syncService } from "../../../services/sync-service";
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -90,6 +92,7 @@ export default function NoteDetailScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { orders, isLoading, error, loadBdiOrders, updateOrder } = useBdi();
+  const { syncStatus, isOnline } = useSyncManager();
   const insets = useSafeAreaInsets();
 
   // Função para mapear dados da API para o formato da UI
@@ -632,108 +635,49 @@ export default function NoteDetailScreen() {
     // Atualizar status para "completed" antes de finalizar
     setStatus("completed");
 
-    try {
-      // Calculate timeSpent in minutes from elapsedTime string (HH:MM:SS)
-      const timeParts = elapsedTime.split(":");
-      const hours = parseInt(timeParts[0], 10);
-      const minutes = parseInt(timeParts[1], 10);
-      const seconds = parseInt(timeParts[2], 10);
-      const timeSpent = hours * 60 + minutes + seconds / 60;
+    // Calculate timeSpent in minutes from elapsedTime string (HH:MM:SS)
+    const timeParts = elapsedTime.split(":");
+    const hours = parseInt(timeParts[0], 10);
+    const minutes = parseInt(timeParts[1], 10);
+    const seconds = parseInt(timeParts[2], 10);
+    const timeSpent = hours * 60 + minutes + seconds / 60;
 
-      // Build payload
-      const payload: FinalizeOrderPayload = {
-        id: id as string,
-        note: formData.observations,
-        workDone: formData.whatWasDone,
-        materials: "", // Campo não utilizado mais, mantido para compatibilidade com API
-        timeSpent: timeSpent,
-        closedAt: new Date().toISOString(),
-        attachments: [], // Arquivos são enviados via FormData, não como strings
-      };
+    // Build payload
+    const payload: FinalizeOrderPayload = {
+      id: id as string,
+      note: formData.observations,
+      workDone: formData.whatWasDone,
+      materials: "", // Campo não utilizado mais, mantido para compatibilidade com API
+      timeSpent: timeSpent,
+      closedAt: new Date().toISOString(),
+      attachments: [], // Arquivos são enviados via FormData, não como strings
+    };
 
-      // Convert formData.attachments to Attachment[] type
-      const attachments: Attachment[] = formData.attachments.map((att) => ({
-        uri: att.uri,
-        type: att.type,
-        name: att.name,
-      }));
+    // Convert formData.attachments to Attachment[] type
+    const attachments: Attachment[] = formData.attachments.map((att) => ({
+      uri: att.uri,
+      type: att.type,
+      name: att.name,
+    }));
 
-      // Call finalizeOrder API with attachments and client signature
-      await bdiService.finalizeOrder(user.accessToken, payload, {
-        attachments,
-        clientSignature: formData.clientSignature || undefined,
-      });
-
-      // Create MaterialOrders if there are any
-      if (formData.materialOrders && formData.materialOrders.length > 0) {
-        const materialOrderPromises = formData.materialOrders.map(
-          async (materialOrder) => {
-            try {
-              const createPayload: CreateMaterialOrderPayload = {
-                quantity: materialOrder.quantity,
-                materialId: materialOrder.materialId,
-                warehouseId: materialOrder.warehouseId,
-                orderId: id as string,
-              };
-              await bdiService.createMaterialOrder(
-                user.accessToken,
-                createPayload
-              );
-              return { success: true, materialOrder };
-            } catch (error) {
-              console.error(
-                "Erro ao criar MaterialOrder:",
-                error,
-                materialOrder
-              );
-              return {
-                success: false,
-                materialOrder,
-                error:
-                  error instanceof Error ? error.message : "Erro desconhecido",
-              };
-            }
-          }
-        );
-
-        // Aguardar todas as criações (usando allSettled para não bloquear se alguma falhar)
-        const results = await Promise.allSettled(materialOrderPromises);
-        const successful = results.filter(
-          (r) => r.status === "fulfilled" && r.value.success
-        ).length;
-        const failed = results.length - successful;
-
-        if (failed > 0) {
-          console.warn(
-            `${failed} de ${results.length} MaterialOrders não foram criados`
-          );
-        }
-      }
-
-      // Update the order status locally without needing to reload from API
-
-      // Create updated order with new status
+    // Função auxiliar para finalizar localmente
+    const finalizeLocally = async (pendingSync: boolean) => {
+      // Update the order status locally
       const currentOrder = orders.find((order) => order.id === id);
       if (currentOrder) {
         const updatedOrder = {
           ...currentOrder,
           status: {
             ...currentOrder.status,
-            name: "Finalizado",
+            name: pendingSync ? "Finalizado (Pendente Sync)" : "Finalizado",
           },
           closedAt: new Date().toISOString(),
           note: formData.observations,
         };
-
         await updateOrder(id as string, updatedOrder);
-      } else {
-        await loadBdiOrders();
       }
 
-      // Update local status to reflect the change
-      setStatus("completed");
-
-      // Clear form data and timer from AsyncStorage
+      // Clear form data and timer
       const cleanFormData: NoteFormData = {
         whatWasDone: "",
         observations: "",
@@ -757,14 +701,100 @@ export default function NoteDetailScreen() {
       } catch (error) {
         // Erro silencioso ao limpar cache
       }
+    };
 
+    // Tentar enviar online primeiro
+    try {
+      // Call finalizeOrder API with attachments and client signature
+      await bdiService.finalizeOrder(user.accessToken, payload, {
+        attachments,
+        clientSignature: formData.clientSignature || undefined,
+      });
+
+      // Create MaterialOrders if there are any
+      if (formData.materialOrders && formData.materialOrders.length > 0) {
+        const materialOrderPromises = formData.materialOrders.map(
+          async (materialOrder) => {
+            try {
+              const createPayload: CreateMaterialOrderPayload = {
+                quantity: materialOrder.quantity,
+                materialId: materialOrder.materialId,
+                warehouseId: materialOrder.warehouseId,
+                orderId: id as string,
+              };
+              await bdiService.createMaterialOrder(
+                user.accessToken,
+                createPayload
+              );
+              return { success: true, materialOrder };
+            } catch (error) {
+              // Se falhar, adicionar à fila offline
+              await syncService.addMaterialOrderToQueue(user.accessToken, {
+                quantity: materialOrder.quantity,
+                materialId: materialOrder.materialId,
+                warehouseId: materialOrder.warehouseId,
+                orderId: id as string,
+              });
+              return { success: false, materialOrder, queued: true };
+            }
+          }
+        );
+
+        await Promise.allSettled(materialOrderPromises);
+      }
+
+      await finalizeLocally(false);
       Alert.alert("Sucesso", "Nota finalizada com sucesso!");
       router.push("/(tabs)");
     } catch (error) {
-      Alert.alert(
-        "Erro",
-        error instanceof Error ? error.message : "Erro ao finalizar nota"
-      );
+      // Se falhou e estamos offline, salvar na fila
+      const errorMessage = error instanceof Error ? error.message : "";
+      const isNetworkError =
+        errorMessage.includes("Network request failed") ||
+        errorMessage.includes("Erro de rede") ||
+        errorMessage.includes("Timeout") ||
+        !isOnline;
+
+      if (isNetworkError) {
+        try {
+          // Adicionar à fila de sincronização offline
+          await syncService.addFinalizeOrderToQueue(
+            user.accessToken,
+            payload,
+            attachments,
+            formData.clientSignature || undefined
+          );
+
+          // Adicionar MaterialOrders à fila também
+          if (formData.materialOrders && formData.materialOrders.length > 0) {
+            for (const materialOrder of formData.materialOrders) {
+              await syncService.addMaterialOrderToQueue(user.accessToken, {
+                quantity: materialOrder.quantity,
+                materialId: materialOrder.materialId,
+                warehouseId: materialOrder.warehouseId,
+                orderId: id as string,
+              });
+            }
+          }
+
+          await finalizeLocally(true);
+          Alert.alert(
+            "Salvo Offline",
+            "A nota foi salva localmente e será sincronizada automaticamente quando a conexão voltar."
+          );
+          router.push("/(tabs)");
+        } catch (offlineError) {
+          Alert.alert(
+            "Erro",
+            "Não foi possível salvar a nota offline. Tente novamente."
+          );
+        }
+      } else {
+        Alert.alert(
+          "Erro",
+          error instanceof Error ? error.message : "Erro ao finalizar nota"
+        );
+      }
     }
   };
 
@@ -790,53 +820,73 @@ export default function NoteDetailScreen() {
               return;
             }
 
-            try {
-              const payload: NotInspectedOrderPayload = {
-                id: id as string,
-                note: observation.trim(),
-              };
+            const payload: NotInspectedOrderPayload = {
+              id: id as string,
+              note: observation.trim(),
+            };
 
-              await bdiService.notInspectedOrder(user.accessToken, payload);
-
-              // Update the order status locally without needing to reload from API
-
-              // Create updated order with new status
+            // Função auxiliar para atualizar localmente
+            const updateLocally = async (pendingSync: boolean) => {
               const currentOrder = orders.find((order) => order.id === id);
               if (currentOrder) {
                 const updatedOrder = {
                   ...currentOrder,
                   status: {
                     ...currentOrder.status,
-                    name: "Não Inspecionado",
+                    name: pendingSync ? "Não Inspecionado (Pendente Sync)" : "Não Inspecionado",
                   },
                   note: observation.trim(),
                 };
-
                 await updateOrder(id as string, updatedOrder);
-              } else {
-                await loadBdiOrders();
               }
 
-              // Update local status to reflect the change
               setStatus("not_inspected");
 
-              // Clear cache
               try {
                 await AsyncStorage.removeItem(`note_${id}_form_data`);
                 await AsyncStorage.removeItem(`timer_${id}`);
               } catch (error) {
                 // Erro silencioso ao limpar cache
               }
+            };
 
+            try {
+              await bdiService.notInspectedOrder(user.accessToken, payload);
+              await updateLocally(false);
               Alert.alert("Sucesso", "Nota marcada como não inspecionada!");
               router.push("/(tabs)");
             } catch (error) {
-              Alert.alert(
-                "Erro",
-                error instanceof Error
-                  ? error.message
-                  : "Erro ao marcar como não inspecionada"
-              );
+              // Verificar se é erro de rede
+              const errorMessage = error instanceof Error ? error.message : "";
+              const isNetworkError =
+                errorMessage.includes("Network request failed") ||
+                errorMessage.includes("Erro de rede") ||
+                errorMessage.includes("Timeout") ||
+                !isOnline;
+
+              if (isNetworkError) {
+                try {
+                  await syncService.addNotInspectedToQueue(user.accessToken, payload);
+                  await updateLocally(true);
+                  Alert.alert(
+                    "Salvo Offline",
+                    "A nota foi salva localmente e será sincronizada automaticamente quando a conexão voltar."
+                  );
+                  router.push("/(tabs)");
+                } catch (offlineError) {
+                  Alert.alert(
+                    "Erro",
+                    "Não foi possível salvar a nota offline. Tente novamente."
+                  );
+                }
+              } else {
+                Alert.alert(
+                  "Erro",
+                  error instanceof Error
+                    ? error.message
+                    : "Erro ao marcar como não inspecionada"
+                );
+              }
             }
           },
         },
@@ -1210,6 +1260,33 @@ export default function NoteDetailScreen() {
           <Ionicons name="save" size={20} color="white" />
         </TouchableOpacity>
       </View>
+
+      {/* Indicador de Status Offline/Sync */}
+      {(!isOnline || syncStatus.pendingOrders > 0) && (
+        <View
+          className={`mx-6 mt-3 p-3 rounded-lg flex-row items-center ${
+            !isOnline ? "bg-orange-100" : "bg-blue-100"
+          }`}
+        >
+          <Ionicons
+            name={!isOnline ? "cloud-offline" : "sync"}
+            size={18}
+            color={!isOnline ? "#EA580C" : "#2563EB"}
+          />
+          <Text
+            className={`ml-2 text-sm font-medium ${
+              !isOnline ? "text-orange-700" : "text-blue-700"
+            }`}
+          >
+            {!isOnline
+              ? "Modo Offline - Dados serão sincronizados quando conectar"
+              : `${syncStatus.pendingOrders} nota(s) pendente(s) de sincronização`}
+          </Text>
+          {syncStatus.isSyncing && (
+            <ActivityIndicator size="small" color="#2563EB" style={{ marginLeft: 8 }} />
+          )}
+        </View>
+      )}
 
       <ScrollView
         className="flex-1"
