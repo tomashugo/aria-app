@@ -37,3 +37,4 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
 
 export { LOCATION_TASK_NAME };
 
+
