@@ -26,6 +26,18 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
    You can obtain a Google Maps API Key at: https://console.cloud.google.com/apis/credentials
 
+   **⚠️ IMPORTANTE - Segurança da API Key:**
+   
+   A API key do Google Maps estará visível no código do cliente (isso é normal para o Maps JavaScript API). Para proteger sua API key de uso não autorizado, você **DEVE** configurar restrições no Google Cloud Console.
+   
+   Consulte o guia completo em: **[docs/GOOGLE_MAPS_SECURITY.md](docs/GOOGLE_MAPS_SECURITY.md)**
+   
+   As principais proteções incluem:
+   - Restrições de aplicativo Android (package name e SHA-1)
+   - Limitação de APIs permitidas
+   - Configuração de quotas e limites
+   - Monitoramento de uso
+
 3. Start the app
 
    ```bash
@@ -57,6 +69,23 @@ To learn more about developing your project with Expo, look at the following res
 
 - [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
 - [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+
+## Security
+
+### Google Maps API Key Protection
+
+A API key do Google Maps está exposta no cliente, o que é necessário para o funcionamento do Maps JavaScript API. Para proteger sua API key de uso não autorizado, configure as restrições adequadas no Google Cloud Console.
+
+**📖 Consulte o guia completo:** [docs/GOOGLE_MAPS_SECURITY.md](docs/GOOGLE_MAPS_SECURITY.md)
+
+O guia inclui instruções passo-a-passo para:
+- Configurar restrições de aplicativo Android
+- Limitar APIs permitidas
+- Configurar quotas e limites
+- Monitorar uso e detectar abusos
+- Troubleshooting comum
+
+**⚠️ Não pule esta etapa!** Sem as restrições adequadas, sua API key pode ser usada por terceiros, gerando custos não autorizados na sua conta Google Cloud.
 
 ## Join the community
 

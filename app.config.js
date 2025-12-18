@@ -20,6 +20,7 @@ module.exports = {
       },
     },
     android: {
+      package: "com.aria.app",
       adaptiveIcon: {
         backgroundColor: "#E6F4FE",
         foregroundImage: "./assets/images/android-icon-foreground.png",
