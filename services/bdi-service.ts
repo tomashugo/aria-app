@@ -99,6 +99,11 @@ export interface LoadServiceBasketResponse {
   serviceBasket: ServiceBasket | null;
 }
 
+export interface LoadServiceBasketResult {
+  orders: Order[];
+  serviceBasketId: string | null;
+}
+
 export interface LoadBdiResponse {
   orders: Order[];
 }
@@ -136,7 +141,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { API_BASE_URL, API_TIMEOUT, DEFAULT_HEADERS } from "../config/api";
 
 export interface FinalizeOrderPayload {
-  id: string;
+  id: string; // Used internally, will be sent as orderId to the API
   note: string;
   workDone: string;
   materials: string;
@@ -169,6 +174,71 @@ export interface CreateMaterialOrderPayload {
 }
 
 export const bdiService = {
+  /**
+   * Carrega service basket completo com ID (para checklists)
+   */
+  async loadServiceBasketWithId(
+    accessToken: string,
+    accountId: string,
+    carPlate?: string
+  ): Promise<LoadServiceBasketResult> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), API_TIMEOUT);
+
+      let endpoint: string;
+      if (carPlate) {
+        endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}/${carPlate}`;
+      } else {
+        endpoint = `${API_BASE_URL}/app/load-service-basket/${accountId}`;
+      }
+
+      const response = await fetch(endpoint, {
+        method: "GET",
+        headers: {
+          ...DEFAULT_HEADERS,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || "Erro ao carregar service basket");
+      }
+
+      const data: LoadServiceBasketResponse = await response.json();
+
+      if (!data.serviceBasket) {
+        return { orders: [], serviceBasketId: null };
+      }
+
+      return {
+        orders: data.serviceBasket.orders || [],
+        serviceBasketId: data.serviceBasket.id,
+      };
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.name === "AbortError") {
+          throw new Error(
+            "Timeout da conexão. Verifique sua internet e tente novamente."
+          );
+        }
+        if (error.message.includes("Network request failed")) {
+          throw new Error(
+            "Erro de rede. Verifique se o servidor está rodando e sua conexão com a internet."
+          );
+        }
+        throw error;
+      }
+      throw new Error(
+        "Erro de conexão. Verifique sua internet e tente novamente."
+      );
+    }
+  },
+
   /**
    * Carrega lista de service basket (ordens de serviço) autenticada
    */
@@ -285,62 +355,55 @@ export const bdiService = {
 
       const { attachments = [], clientSignature } = options;
 
-      // Determinar se há arquivos para enviar
-      const hasFiles = attachments.length > 0 || (clientSignature && clientSignature.trim());
-
       let response: Response;
 
-      if (!hasFiles) {
-        // Sem arquivos: usar JSON (comportamento compatível com testes antigos)
-        response = await fetch(`${API_BASE_URL}/app/finalize-order`, {
-          method: "POST",
-          headers: {
-            ...DEFAULT_HEADERS,
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-      } else {
-        // Com arquivos: usar FormData
-        const formData = new FormData();
+      console.log("[finalizeOrder] payload.id:", payload.id);
+      
+      // Backend SEMPRE espera multipart/form-data
+      const formData = new FormData();
 
-        // Adicionar campos de texto do payload
-        formData.append("id", payload.id);
-        formData.append("note", payload.note || "");
+      // Adicionar campos de texto do payload
+      formData.append("id", payload.id);
+      if (payload.note) {
+        formData.append("note", payload.note);
+      }
+      if (payload.workDone) {
         formData.append("workDone", payload.workDone);
-        formData.append("materials", payload.materials || "");
-        // timeSpent precisa ser enviado como número (Float)
-        // No FormData tudo é string, então garantimos que seja um número válido
-        // Formatamos como float com até 2 casas decimais para facilitar o parse no backend
-        const timeSpentValue =
-          typeof payload.timeSpent === "number"
-            ? payload.timeSpent
-            : parseFloat(payload.timeSpent.toString());
-        formData.append("timeSpent", timeSpentValue.toFixed(2));
+      }
+      if (payload.materials) {
+        formData.append("materials", payload.materials);
+      }
+      if (payload.timeSpent !== undefined && payload.timeSpent !== null) {
+        formData.append("timeSpent", payload.timeSpent.toString());
+      }
+      if (payload.closedAt) {
         formData.append("closedAt", payload.closedAt);
+      }
+      
+      console.log("[finalizeOrder] FormData fields: id=" + payload.id);
 
-        // Função auxiliar para determinar o MIME type baseado no nome do arquivo
-        const getMimeType = (fileName: string, fileType: string): string => {
-          if (fileType === "video") {
-            const ext = fileName.toLowerCase().split(".").pop();
-            if (ext === "mp4") return "video/mp4";
-            if (ext === "mov") return "video/quicktime";
-            if (ext === "avi") return "video/x-msvideo";
-            return "video/mp4"; // default
-          } else {
-            // image
-            const ext = fileName.toLowerCase().split(".").pop();
-            if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
-            if (ext === "png") return "image/png";
-            if (ext === "gif") return "image/gif";
-            if (ext === "webp") return "image/webp";
-            return "image/jpeg"; // default
-          }
-        };
+      // Função auxiliar para determinar o MIME type baseado no nome do arquivo
+      const getMimeType = (fileName: string, fileType: string): string => {
+        if (fileType === "video") {
+          const ext = fileName.toLowerCase().split(".").pop();
+          if (ext === "mp4") return "video/mp4";
+          if (ext === "mov") return "video/quicktime";
+          if (ext === "avi") return "video/x-msvideo";
+          return "video/mp4"; // default
+        } else {
+          // image
+          const ext = fileName.toLowerCase().split(".").pop();
+          if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+          if (ext === "png") return "image/png";
+          if (ext === "gif") return "image/gif";
+          if (ext === "webp") return "image/webp";
+          return "image/jpeg"; // default
+        }
+      };
 
-        // Adicionar arquivos dos attachments
-        attachments.forEach((attachment, index) => {
+      // Adicionar arquivos dos attachments (se houver)
+      if (attachments && attachments.length > 0) {
+        attachments.forEach((attachment) => {
           // No React Native, o formato do arquivo precisa incluir uri, type e name
           const fileObj = {
             uri: attachment.uri,
@@ -350,83 +413,83 @@ export const bdiService = {
           // Usar o mesmo nome de campo para múltiplos arquivos (o backend deve aceitar array)
           formData.append("attachments", fileObj as any);
         });
+      }
 
-        // Adicionar assinatura do cliente como um attachment adicional
-        // O servidor espera todos os arquivos no campo "attachments"
-        if (clientSignature && clientSignature.trim()) {
-          // A assinatura vem como base64 string (data:image/png;base64,... ou apenas base64)
-          // Vamos converter para um arquivo temporário e enviar como attachment
-          let base64Data = clientSignature;
+      // Adicionar assinatura do cliente como um attachment adicional
+      // O servidor espera todos os arquivos no campo "attachments"
+      if (clientSignature && clientSignature.trim()) {
+        // A assinatura vem como base64 string (data:image/png;base64,... ou apenas base64)
+        // Vamos converter para um arquivo temporário e enviar como attachment
+        let base64Data = clientSignature;
 
-          // Se começar com "data:image", extrair apenas a parte base64
-          if (base64Data.startsWith("data:")) {
-            const base64Match = base64Data.match(
-              /^data:image\/([^;]+);base64,(.+)$/
-            );
-            if (base64Match) {
-              base64Data = base64Match[2]; // Extrair apenas o base64
-            }
-          }
-
-          try {
-            // Criar um arquivo temporário a partir do base64
-            const fileName = `client_signature_${Date.now()}.png`;
-            signatureFileUri = `${FileSystem.cacheDirectory}${fileName}`;
-
-            // Verificar se o cacheDirectory existe
-            if (!FileSystem.cacheDirectory) {
-              throw new Error("cacheDirectory não está disponível");
-            }
-
-            // Escrever o base64 no arquivo temporário
-            await FileSystem.writeAsStringAsync(signatureFileUri, base64Data, {
-              encoding: "base64",
-            });
-
-            // Verificar se o arquivo foi criado (usando try-catch para evitar erro se getInfoAsync falhar)
-            try {
-              const fileInfo = await FileSystem.getInfoAsync(signatureFileUri);
-              if (!fileInfo.exists) {
-                throw new Error("Arquivo temporário não foi criado");
-              }
-            } catch (fileCheckError) {
-              // Se getInfoAsync falhar, assumir que o arquivo foi criado e continuar
-              // (o writeAsStringAsync teria lançado erro se não tivesse funcionado)
-              console.warn(
-                "Não foi possível verificar se o arquivo foi criado, mas continuando:",
-                fileCheckError
-              );
-            }
-
-            // Adicionar a assinatura como um attachment adicional
-            // O servidor deve processar todos os arquivos enviados em "attachments"
-            const signatureFile = {
-              uri: signatureFileUri,
-              type: "image/png",
-              name: "client_signature.png", // Nome específico para identificar como assinatura
-            };
-            formData.append("attachments", signatureFile as any);
-          } catch (sigError) {
-            // Se falhar ao criar arquivo, logar o erro mas não bloquear o envio
-            console.warn(
-              "Erro ao criar arquivo temporário da assinatura:",
-              sigError
-            );
-            // Não adicionar a assinatura se falhar ao criar o arquivo
-            signatureFileUri = null; // Garantir que não tentaremos limpar um arquivo que não existe
+        // Se começar com "data:image", extrair apenas a parte base64
+        if (base64Data.startsWith("data:")) {
+          const base64Match = base64Data.match(
+            /^data:image\/([^;]+);base64,(.+)$/
+          );
+          if (base64Match) {
+            base64Data = base64Match[2]; // Extrair apenas o base64
           }
         }
 
-        response = await fetch(`${API_BASE_URL}/app/finalize-order`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            // Não incluir Content-Type - o fetch define automaticamente para multipart/form-data
-          },
-          body: formData,
-          signal: controller.signal,
-        });
+        try {
+          // Criar um arquivo temporário a partir do base64
+          const fileName = `client_signature_${Date.now()}.png`;
+          signatureFileUri = `${FileSystem.cacheDirectory}${fileName}`;
+
+          // Verificar se o cacheDirectory existe
+          if (!FileSystem.cacheDirectory) {
+            throw new Error("cacheDirectory não está disponível");
+          }
+
+          // Escrever o base64 no arquivo temporário
+          await FileSystem.writeAsStringAsync(signatureFileUri, base64Data, {
+            encoding: "base64",
+          });
+
+          // Verificar se o arquivo foi criado (usando try-catch para evitar erro se getInfoAsync falhar)
+          try {
+            const fileInfo = await FileSystem.getInfoAsync(signatureFileUri);
+            if (!fileInfo.exists) {
+              throw new Error("Arquivo temporário não foi criado");
+            }
+          } catch (fileCheckError) {
+            // Se getInfoAsync falhar, assumir que o arquivo foi criado e continuar
+            // (o writeAsStringAsync teria lançado erro se não tivesse funcionado)
+            console.warn(
+              "Não foi possível verificar se o arquivo foi criado, mas continuando:",
+              fileCheckError
+            );
+          }
+
+          // Adicionar a assinatura como um attachment adicional
+          // O servidor deve processar todos os arquivos enviados em "attachments"
+          const signatureFile = {
+            uri: signatureFileUri,
+            type: "image/png",
+            name: "client_signature.png", // Nome específico para identificar como assinatura
+          };
+          formData.append("attachments", signatureFile as any);
+        } catch (sigError) {
+          // Se falhar ao criar arquivo, logar o erro mas não bloquear o envio
+          console.warn(
+            "Erro ao criar arquivo temporário da assinatura:",
+            sigError
+          );
+          // Não adicionar a assinatura se falhar ao criar o arquivo
+          signatureFileUri = null; // Garantir que não tentaremos limpar um arquivo que não existe
+        }
       }
+
+      response = await fetch(`${API_BASE_URL}/app/finalize-order`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          // Não incluir Content-Type - o fetch define automaticamente para multipart/form-data
+        },
+        body: formData,
+        signal: controller.signal,
+      });
 
       clearTimeout(timeout);
 

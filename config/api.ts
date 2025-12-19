@@ -3,7 +3,7 @@ const isDevelopment = __DEV__;
 
 // URLs da API para diferentes ambientes
 const API_URLS = {
-  development: "http:/192.168.86.132:5050/api", // IP da sua máquina
+  development: "http://192.168.86.132:5050/api", // IP da sua máquina
   production: "https://your-production-api.com/api", // URL de produção
 };
 

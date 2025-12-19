@@ -12,6 +12,7 @@ import { useAuth } from "./AuthContext";
 
 interface BdiContextData {
   orders: Order[];
+  serviceBasketId: string | null;
   isLoading: boolean;
   error: string | null;
   loadBdiOrders: (date?: Date, carPlate?: string) => Promise<void>;
@@ -31,6 +32,7 @@ const BDI_STORAGE_KEY = "@aria:bdi_orders";
 interface StoredBdiData {
   orders: Order[];
   plannedDate: string; // Format: YYYY-MM-DD
+  serviceBasketId?: string | null;
 }
 
 interface BdiProviderProps {
@@ -39,6 +41,7 @@ interface BdiProviderProps {
 
 export function BdiProvider({ children }: BdiProviderProps) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [serviceBasketId, setServiceBasketId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { user, isAuthenticated } = useAuth();
@@ -52,6 +55,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
       // CRITICAL: Clear orders when user logs out or becomes null
       // This prevents showing previous user's data to new user
       setOrders([]);
+      setServiceBasketId(null);
       setError(null);
     }
   }, [isAuthenticated, user]);
@@ -182,15 +186,15 @@ export function BdiProvider({ children }: BdiProviderProps) {
         plateToUse = shiftData.plate || undefined;
       }
 
-      // Carregar service basket do dia atual usando o endpoint específico
-      const bdiOrders = await bdiService.loadBdi(
+      // Carregar service basket do dia atual usando o endpoint que retorna o ID
+      const result = await bdiService.loadServiceBasketWithId(
         user.accessToken,
         user.id,
-        undefined, // Não passar data para usar o endpoint do dia atual
         plateToUse
       );
 
-      setOrders(bdiOrders);
+      setOrders(result.orders);
+      setServiceBasketId(result.serviceBasketId);
 
       // Format today's date for storage (YYYY-MM-DD)
       const formatDate = (d: Date) => {
@@ -202,10 +206,11 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
       const todayDate = formatDate(new Date());
 
-      // Salvar no storage com plannedDate
+      // Salvar no storage com plannedDate e serviceBasketId
       const storageData: StoredBdiData = {
-        orders: bdiOrders,
+        orders: result.orders,
         plannedDate: todayDate,
+        serviceBasketId: result.serviceBasketId,
       };
       await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
     } catch (error) {
@@ -234,20 +239,24 @@ export function BdiProvider({ children }: BdiProviderProps) {
           // Only use cached data if the plannedDate matches today's date
           if (parsedData.plannedDate === todayDate) {
             setOrders(parsedData.orders);
+            setServiceBasketId(parsedData.serviceBasketId || null);
             // Se conseguimos carregar do cache, limpar o erro
             setError(null);
           } else {
             // Cached data is for a different date, show empty list
             // This is normal behavior, not an error
             setOrders([]);
+            setServiceBasketId(null);
             setError(null);
           }
         } else {
           setOrders([]);
+          setServiceBasketId(null);
         }
       } catch (cacheError) {
         // Erro silencioso ao carregar do cache
         setOrders([]);
+        setServiceBasketId(null);
       }
     } finally {
       setIsLoading(false);
@@ -298,6 +307,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
     try {
       await AsyncStorage.removeItem(BDI_STORAGE_KEY);
       setOrders([]);
+      setServiceBasketId(null);
     } catch (error) {
       // Erro silencioso ao limpar cache
     }
@@ -319,6 +329,7 @@ export function BdiProvider({ children }: BdiProviderProps) {
     <BdiContext.Provider
       value={{
         orders,
+        serviceBasketId,
         isLoading,
         error,
         loadBdiOrders,

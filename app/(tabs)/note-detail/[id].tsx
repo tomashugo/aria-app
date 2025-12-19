@@ -5,35 +5,40 @@ import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    AppState,
+    Image,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SignatureCanvas from "react-native-signature-canvas";
 import { WebView } from "react-native-webview";
+import ChecklistModal from "../../../components/ChecklistModal";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useBdi } from "../../../contexts/BdiContext";
 import { useSyncManager } from "../../../hooks/use-sync-manager";
 import {
-  Attachment,
-  bdiService,
-  CreateMaterialOrderPayload,
-  FinalizeOrderPayload,
-  MaterialModel,
-  MaterialOrderModel,
-  NotInspectedOrderPayload,
-  WarehouseModel,
+    Attachment,
+    bdiService,
+    CreateMaterialOrderPayload,
+    FinalizeOrderPayload,
+    MaterialModel,
+    MaterialOrderModel,
+    NotInspectedOrderPayload,
+    WarehouseModel,
 } from "../../../services/bdi-service";
+import {
+    checklistService,
+    ChecklistTemplate,
+} from "../../../services/checklist-service";
 import { syncService } from "../../../services/sync-service";
 
 // Interface para mapear dados da API para o formato da UI
@@ -90,6 +95,9 @@ const mapApiStatusToNoteStatus = (apiStatus: string): NoteStatus => {
 export default function NoteDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  
+  // Ensure orderId is always a string (not string[])
+  const orderId = Array.isArray(id) ? id[0] : id;
   const { user } = useAuth();
   const { orders, isLoading, error, loadBdiOrders, updateOrder } = useBdi();
   const { syncStatus, isOnline } = useSyncManager();
@@ -174,6 +182,18 @@ export default function NoteDetailScreen() {
   const [isLoadingWarehouses, setIsLoadingWarehouses] = useState(false);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
 
+  // Estados para checklists
+  const [showChecklist, setShowChecklist] = useState(false);
+  const [currentChecklist, setCurrentChecklist] =
+    useState<ChecklistTemplate | null>(null);
+  const [pendingChecklists, setPendingChecklists] = useState<
+    ChecklistTemplate[]
+  >([]);
+  const [checklistTrigger, setChecklistTrigger] = useState<
+    "BEFORE_SERVICE" | "AFTER_SERVICE" | null
+  >(null);
+  const [isLoadingChecklists, setIsLoadingChecklists] = useState(false);
+
   // Interface local para MaterialOrder com dados do material para exibição
   interface MaterialOrderWithDetails extends MaterialOrderModel {
     materialName?: string;
@@ -246,7 +266,7 @@ export default function NoteDetailScreen() {
           startTime: startTime.toISOString(),
           noteId: id,
         };
-        await AsyncStorage.setItem(`timer_${id}`, JSON.stringify(timerData));
+        await AsyncStorage.setItem(`timer_${orderId}`, JSON.stringify(timerData));
       } catch (error) {
         // Erro silencioso ao salvar estado do timer
       }
@@ -256,7 +276,7 @@ export default function NoteDetailScreen() {
   // Carregar estado do timer
   const loadTimerState = async () => {
     try {
-      const timerData = await AsyncStorage.getItem(`timer_${id}`);
+      const timerData = await AsyncStorage.getItem(`timer_${orderId}`);
       if (timerData) {
         const parsed = JSON.parse(timerData);
         if (parsed.isRunning && parsed.noteId === id) {
@@ -497,7 +517,7 @@ export default function NoteDetailScreen() {
     const newMaterialOrder: MaterialOrderModel = {
       id: `temp_${Date.now()}_${Math.random()}`, // ID temporário
       quantity: quantity,
-      orderId: id as string,
+      orderId: orderId as string,
       materialId: selectedMaterial.id,
       warehouseId: selectedWarehouse.id,
       createdAt: new Date(),
@@ -575,18 +595,61 @@ export default function NoteDetailScreen() {
     return status === "not_started" || status === "in_progress";
   };
 
-  const handleStatusChange = (newStatus: NoteStatus) => {
+  const handleStatusChange = async (newStatus: NoteStatus) => {
+    console.log("[handleStatusChange] Called with newStatus:", newStatus);
+    console.log("[handleStatusChange] Current status:", status);
+    
     if (!canChangeStatus(newStatus)) {
+      console.log("[handleStatusChange] Cannot change status - canChangeStatus returned false");
       Alert.alert("Erro", "Não é possível alterar o status nesta sequência");
       return;
     }
 
     if (newStatus === "in_progress") {
-      const newStartTime = new Date();
-      setStartTime(newStartTime);
-      setIsTimerRunning(true);
-      // Salvar estado do timer imediatamente
-      setTimeout(() => saveTimerState(), 100);
+      console.log("[handleStatusChange] Starting BEFORE_SERVICE checklist check...");
+      // Check for BEFORE_SERVICE checklists before starting
+      if (user?.accessToken) {
+        setIsLoadingChecklists(true);
+        try {
+          console.log("[handleStatusChange] Fetching BEFORE_SERVICE checklists...");
+          const checklists = await checklistService.listTemplates(
+            user.accessToken,
+            "BEFORE_SERVICE"
+          );
+
+          console.log("[handleStatusChange] BEFORE_SERVICE checklists found:", checklists.length);
+
+          const requiredChecklists = checklists.filter((c) => c.isRequired);
+          const optionalChecklists = checklists.filter((c) => !c.isRequired);
+          const allChecklists = [...requiredChecklists, ...optionalChecklists];
+
+          console.log("[handleStatusChange] Total checklists to process:", allChecklists.length);
+
+          if (allChecklists.length > 0) {
+            console.log("[handleStatusChange] Showing first checklist:", allChecklists[0].name);
+            console.log("[handleStatusChange] Order ID from route:", orderId);
+            // Store checklists and show the first one
+            setPendingChecklists(allChecklists.slice(1));
+            setCurrentChecklist(allChecklists[0]);
+            setChecklistTrigger("BEFORE_SERVICE");
+            setShowChecklist(true);
+            setIsLoadingChecklists(false);
+            return; // Wait for checklist completion
+          } else {
+            console.log("[handleStatusChange] No BEFORE_SERVICE checklists found, proceeding...");
+          }
+        } catch (checklistError) {
+          // If checklist fetch fails, continue without it (non-blocking)
+          console.warn("[handleStatusChange] Erro ao carregar checklists:", checklistError);
+        }
+        setIsLoadingChecklists(false);
+      } else {
+        console.log("[handleStatusChange] No access token, skipping checklist check");
+      }
+
+      // No checklists, proceed directly
+      console.log("[handleStatusChange] Proceeding with start service...");
+      proceedWithStartService();
     }
 
     if (newStatus === "completed") {
@@ -600,24 +663,152 @@ export default function NoteDetailScreen() {
       // Limpar estado do timer quando finalizar
       setIsTimerRunning(false);
       setStartTime(null);
-      AsyncStorage.removeItem(`timer_${id}`);
+      AsyncStorage.removeItem(`timer_${orderId}`);
     }
 
     setStatus(newStatus);
   };
 
+  const proceedWithStartService = () => {
+    const newStartTime = new Date();
+    setStartTime(newStartTime);
+    setIsTimerRunning(true);
+    setStatus("in_progress");
+    // Salvar estado do timer imediatamente
+    setTimeout(() => saveTimerState(), 100);
+  };
+
+  const handleChecklistComplete = async () => {
+    setShowChecklist(false);
+
+    // Check if there are more checklists to complete
+    if (pendingChecklists.length > 0) {
+      const nextChecklist = pendingChecklists[0];
+      setPendingChecklists(pendingChecklists.slice(1));
+      setCurrentChecklist(nextChecklist);
+      setShowChecklist(true);
+      return;
+    }
+
+    // All checklists completed, proceed based on trigger
+    setCurrentChecklist(null);
+
+    if (checklistTrigger === "BEFORE_SERVICE") {
+      proceedWithStartService();
+    } else if (checklistTrigger === "AFTER_SERVICE") {
+      await proceedWithFinalize();
+    }
+
+    setChecklistTrigger(null);
+  };
+
+  const handleChecklistCancel = () => {
+    // If checklist is required, don't allow cancel
+    if (currentChecklist?.isRequired) {
+      Alert.alert(
+        "Checklist Obrigatório",
+        `Este checklist é obrigatório para ${
+          checklistTrigger === "BEFORE_SERVICE"
+            ? "iniciar o serviço"
+            : "finalizar o serviço"
+        }. Por favor, preencha todos os campos.`,
+        [{ text: "OK" }]
+      );
+      return;
+    }
+
+    // If not required, skip this checklist
+    handleChecklistSkip();
+  };
+
+  const handleChecklistSkip = async () => {
+    setShowChecklist(false);
+
+    // Check if there are more checklists to complete
+    if (pendingChecklists.length > 0) {
+      const nextChecklist = pendingChecklists[0];
+      setPendingChecklists(pendingChecklists.slice(1));
+      setCurrentChecklist(nextChecklist);
+      setShowChecklist(true);
+      return;
+    }
+
+    // All checklists processed, proceed based on trigger
+    setCurrentChecklist(null);
+
+    if (checklistTrigger === "BEFORE_SERVICE") {
+      proceedWithStartService();
+    } else if (checklistTrigger === "AFTER_SERVICE") {
+      await proceedWithFinalize();
+    }
+
+    setChecklistTrigger(null);
+  };
+
   const handleSave = async () => {
+    console.log("[handleSave] Called");
+    console.log("[handleSave] orderId:", orderId);
+    
     if (!user?.accessToken) {
+      console.log("[handleSave] No access token");
       Alert.alert("Erro", "Usuário não autenticado");
       return;
     }
 
     // Validate required field
     if (!formData.whatWasDone.trim()) {
+      console.log("[handleSave] whatWasDone is empty");
       Alert.alert(
         "Erro",
         "É necessário preencher o campo 'O que foi realizado'"
       );
+      return;
+    }
+
+    console.log("[handleSave] Starting AFTER_SERVICE checklist check...");
+    // Check for AFTER_SERVICE checklists before finalizing
+    setIsLoadingChecklists(true);
+    try {
+      console.log("[handleSave] Fetching AFTER_SERVICE checklists...");
+      const checklists = await checklistService.listTemplates(
+        user.accessToken,
+        "AFTER_SERVICE"
+      );
+
+      console.log("[handleSave] AFTER_SERVICE checklists found:", checklists.length);
+
+      const requiredChecklists = checklists.filter((c) => c.isRequired);
+      const optionalChecklists = checklists.filter((c) => !c.isRequired);
+      const allChecklists = [...requiredChecklists, ...optionalChecklists];
+
+      console.log("[handleSave] Total checklists to process:", allChecklists.length);
+
+      if (allChecklists.length > 0) {
+        console.log("[handleSave] Showing first checklist:", allChecklists[0].name);
+        // Store checklists and show the first one
+        setPendingChecklists(allChecklists.slice(1));
+        setCurrentChecklist(allChecklists[0]);
+        setChecklistTrigger("AFTER_SERVICE");
+        setShowChecklist(true);
+        setIsLoadingChecklists(false);
+        return; // Wait for checklist completion
+      } else {
+        console.log("[handleSave] No AFTER_SERVICE checklists found, proceeding...");
+      }
+    } catch (checklistError) {
+      // If checklist fetch fails, continue without it (non-blocking)
+      console.warn("[handleSave] Erro ao carregar checklists:", checklistError);
+    }
+    setIsLoadingChecklists(false);
+
+    // No checklists, proceed directly
+    console.log("[handleSave] Proceeding with finalize...");
+    await proceedWithFinalize();
+  };
+
+  const proceedWithFinalize = async () => {
+    if (!user?.accessToken) {
+      Alert.alert("Erro", "Usuário não autenticado");
       return;
     }
 
@@ -626,7 +817,7 @@ export default function NoteDetailScreen() {
       setIsTimerRunning(false);
       setStartTime(null);
       try {
-        await AsyncStorage.removeItem(`timer_${id}`);
+        await AsyncStorage.removeItem(`timer_${orderId}`);
       } catch (error) {
         // Erro silencioso ao remover timer
       }
@@ -644,7 +835,7 @@ export default function NoteDetailScreen() {
 
     // Build payload
     const payload: FinalizeOrderPayload = {
-      id: id as string,
+      id: orderId as string,
       note: formData.observations,
       workDone: formData.whatWasDone,
       materials: "", // Campo não utilizado mais, mantido para compatibilidade com API
@@ -652,6 +843,9 @@ export default function NoteDetailScreen() {
       closedAt: new Date().toISOString(),
       attachments: [], // Arquivos são enviados via FormData, não como strings
     };
+    
+    console.log("[proceedWithFinalize] payload.id:", payload.id);
+    console.log("[proceedWithFinalize] orderId:", orderId);
 
     // Convert formData.attachments to Attachment[] type
     const attachments: Attachment[] = formData.attachments.map((att) => ({
@@ -663,7 +857,7 @@ export default function NoteDetailScreen() {
     // Função auxiliar para finalizar localmente
     const finalizeLocally = async (pendingSync: boolean) => {
       // Update the order status locally
-      const currentOrder = orders.find((order) => order.id === id);
+      const currentOrder = orders.find((order) => order.id === orderId);
       if (currentOrder) {
         const updatedOrder = {
           ...currentOrder,
@@ -674,7 +868,7 @@ export default function NoteDetailScreen() {
           closedAt: new Date().toISOString(),
           note: formData.observations,
         };
-        await updateOrder(id as string, updatedOrder);
+        await updateOrder(orderId as string, updatedOrder);
       }
 
       // Clear form data and timer
@@ -697,7 +891,7 @@ export default function NoteDetailScreen() {
       // Clear cache
       try {
         await AsyncStorage.removeItem(`note_${id}_form_data`);
-        await AsyncStorage.removeItem(`timer_${id}`);
+        await AsyncStorage.removeItem(`timer_${orderId}`);
       } catch (error) {
         // Erro silencioso ao limpar cache
       }
@@ -720,7 +914,7 @@ export default function NoteDetailScreen() {
                 quantity: materialOrder.quantity,
                 materialId: materialOrder.materialId,
                 warehouseId: materialOrder.warehouseId,
-                orderId: id as string,
+                orderId: orderId as string,
               };
               await bdiService.createMaterialOrder(
                 user.accessToken,
@@ -733,7 +927,7 @@ export default function NoteDetailScreen() {
                 quantity: materialOrder.quantity,
                 materialId: materialOrder.materialId,
                 warehouseId: materialOrder.warehouseId,
-                orderId: id as string,
+                orderId: orderId as string,
               });
               return { success: false, materialOrder, queued: true };
             }
@@ -772,7 +966,7 @@ export default function NoteDetailScreen() {
                 quantity: materialOrder.quantity,
                 materialId: materialOrder.materialId,
                 warehouseId: materialOrder.warehouseId,
-                orderId: id as string,
+                orderId: orderId as string,
               });
             }
           }
@@ -821,13 +1015,13 @@ export default function NoteDetailScreen() {
             }
 
             const payload: NotInspectedOrderPayload = {
-              id: id as string,
+              id: orderId as string,
               note: observation.trim(),
             };
 
             // Função auxiliar para atualizar localmente
             const updateLocally = async (pendingSync: boolean) => {
-              const currentOrder = orders.find((order) => order.id === id);
+              const currentOrder = orders.find((order) => order.id === orderId);
               if (currentOrder) {
                 const updatedOrder = {
                   ...currentOrder,
@@ -837,14 +1031,14 @@ export default function NoteDetailScreen() {
                   },
                   note: observation.trim(),
                 };
-                await updateOrder(id as string, updatedOrder);
+                await updateOrder(orderId as string, updatedOrder);
               }
 
               setStatus("not_inspected");
 
               try {
                 await AsyncStorage.removeItem(`note_${id}_form_data`);
-                await AsyncStorage.removeItem(`timer_${id}`);
+                await AsyncStorage.removeItem(`timer_${orderId}`);
               } catch (error) {
                 // Erro silencioso ao limpar cache
               }
@@ -2064,6 +2258,34 @@ export default function NoteDetailScreen() {
           </KeyboardAvoidingView>
         </View>
       </Modal>
+
+      {/* Checklist Modal */}
+      {user?.accessToken && (
+        <ChecklistModal
+          visible={showChecklist}
+          template={currentChecklist}
+          accessToken={user.accessToken}
+          serviceBasketId={null}
+          orderId={orderId || null}
+          onComplete={handleChecklistComplete}
+          onCancel={handleChecklistCancel}
+          onSkip={
+            currentChecklist?.isRequired ? undefined : handleChecklistSkip
+          }
+        />
+      )}
+
+      {/* Checklist Loading Overlay */}
+      {isLoadingChecklists && (
+        <View className="absolute inset-0 bg-black/50 items-center justify-center">
+          <View className="bg-white rounded-2xl p-6 mx-6 items-center">
+            <ActivityIndicator size="large" color="#3B82F6" />
+            <Text className="text-gray-700 font-medium mt-4">
+              Verificando checklists...
+            </Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
