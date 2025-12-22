@@ -226,3 +226,4 @@ Com essas configurações, sua API key estará protegida mesmo que seja visível
 **Lembre-se:** A segurança é um processo contínuo. Revise e atualize essas configurações regularmente.
 
 
+

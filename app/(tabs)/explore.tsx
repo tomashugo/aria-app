@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  RefreshControl,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -14,6 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBdi } from "../../contexts/BdiContext";
+import { useSyncManager } from "../../hooks/use-sync-manager";
+import { canAccessNextByPreviousStatus, isOrderFinalizedStatus } from "../../utils/order-status";
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -54,6 +57,16 @@ export default function MapScreen() {
   const [isMapLoading, setIsMapLoading] = useState(true);
   const webViewRef = useRef<WebView>(null);
   const insets = useSafeAreaInsets();
+  // Callback para recarregar dados quando a sincronização automática completar
+  const handleSyncComplete = useCallback(() => {
+    loadServiceBasketToday();
+  }, [loadServiceBasketToday]);
+
+  const { syncNow, syncStatus, isOnline } = useSyncManager({
+    onSyncComplete: handleSyncComplete,
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  
 
   // Função para mapear dados da API para o formato da UI
   const mapOrderToServiceNote = (order: any): ServiceNote => {
@@ -84,6 +97,7 @@ export default function MapScreen() {
 
   // Mapear orders para serviceNotes
   const serviceNotes: ServiceNote[] = orders.map(mapOrderToServiceNote);
+  
 
   useEffect(() => {
     getCurrentLocation();
@@ -94,8 +108,23 @@ export default function MapScreen() {
   }, []);
 
   const handleRefreshData = async () => {
-    await clearCache();
-    await loadServiceBasketToday();
+    setRefreshing(true);
+    
+    try {
+      // Sempre tentar sincronizar quando online (syncStatus.pendingOrders pode estar desatualizado)
+      if (isOnline) {
+        await syncNow();
+        // Após a sincronização, os status locais já foram atualizados pelo syncService.updateLocalOrderStatus
+        // NÃO limpar o cache aqui, pois queremos manter os status atualizados localmente
+      }
+      
+      // loadServiceBasketToday vai:
+      // - Se online: buscar da API e atualizar cache
+      // - Se offline: usar dados do cache (que podem ter sido atualizados pelo sync)
+      await loadServiceBasketToday();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const getCurrentLocation = async () => {
@@ -172,22 +201,14 @@ export default function MapScreen() {
     // Se é a primeira nota, sempre pode acessar
     if (noteIndex === 0) return true;
 
-    // Verifica se a nota anterior foi concluída ou não inspecionada
+    // Verifica se a nota anterior foi concluída ou não inspecionada (incluindo status pendente de sync)
     const previousNote = serviceNotes[noteIndex - 1];
-    return (
-      previousNote.status === "Concluído" ||
-      previousNote.status === "Finalizado" ||
-      previousNote.status === "Não Inspecionado"
-    );
+    return canAccessNextByPreviousStatus(previousNote.status);
   };
 
   const isNoteFinalized = (noteId: string) => {
     const note = serviceNotes.find((note) => note.id === noteId);
-    return (
-      note?.status === "Concluído" ||
-      note?.status === "Finalizado" ||
-      note?.status === "Não Inspecionado"
-    );
+    return isOrderFinalizedStatus(note?.status);
   };
 
   const handleNotePress = (noteId: string) => {
@@ -231,18 +252,17 @@ export default function MapScreen() {
     const markers = validNotes
       .map((note, index) => {
         const canAccess = canAccessNote(note.id);
-        const color =
-          note.status === "Concluído" || note.status === "Finalizado"
-            ? "#10B981"
-            : !canAccess
-            ? "#9CA3AF"
-            : "#3B82F6";
-        const icon =
-          note.status === "Concluído" || note.status === "Finalizado"
-            ? "checkmark"
-            : !canAccess
-            ? "lock"
-            : String(index + 1);
+        const isFinalized = isOrderFinalizedStatus(note.status);
+        const color = isFinalized
+          ? "#10B981"
+          : !canAccess
+          ? "#9CA3AF"
+          : "#3B82F6";
+        const icon = isFinalized
+          ? "checkmark"
+          : !canAccess
+          ? "lock"
+          : String(index + 1);
 
         return `{
   lat: ${note.coordinates.latitude},
@@ -656,7 +676,17 @@ export default function MapScreen() {
       <View className="bg-white rounded-t-3xl shadow-lg max-h-80">
         <View className="w-12 h-1 bg-gray-300 rounded-full mx-auto mt-2 mb-4" />
 
-        <ScrollView className="px-6 pb-6">
+        <ScrollView 
+          className="px-6 pb-6"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefreshData}
+              colors={["#3B82F6"]}
+              tintColor="#3B82F6"
+            />
+          }
+        >
           <Text className="text-lg font-semibold text-gray-900 mb-4">
             Notas de Serviço no Mapa
           </Text>
@@ -677,11 +707,13 @@ export default function MapScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            serviceNotes.map((task) => (
+            serviceNotes.map((task) => {
+              const taskIsFinalized = isOrderFinalizedStatus(task.status);
+              return (
               <TouchableOpacity
                 key={task.id}
                 className={`rounded-xl p-4 mb-3 border ${
-                  task.status === "Concluído" || task.status === "Finalizado"
+                  taskIsFinalized
                     ? "bg-green-50 border-green-200"
                     : !canAccessNote(task.id)
                     ? "bg-gray-100 border-gray-300 opacity-60"
@@ -721,8 +753,7 @@ export default function MapScreen() {
                     <View className="flex-row items-center mt-2">
                       <View
                         className={`px-2 py-1 rounded-full ${
-                          task.status === "Concluído" ||
-                          task.status === "Finalizado"
+                          taskIsFinalized
                             ? "bg-green-100"
                             : task.status === "Em Andamento"
                             ? "bg-blue-100"
@@ -731,8 +762,7 @@ export default function MapScreen() {
                       >
                         <Text
                           className={`text-xs font-medium ${
-                            task.status === "Concluído" ||
-                            task.status === "Finalizado"
+                            taskIsFinalized
                               ? "text-green-800"
                               : task.status === "Em Andamento"
                               ? "text-blue-800"
@@ -746,7 +776,8 @@ export default function MapScreen() {
                   </View>
                 </View>
               </TouchableOpacity>
-            ))
+            );
+            })
           )}
         </ScrollView>
       </View>

@@ -1,16 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { render, fireEvent, waitFor, screen } from '@testing-library/react';
-import { Alert } from 'react-native';
 import ShiftStartScreen from '../../app/shift-start';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { BdiProvider } from '../../contexts/BdiContext';
+import { bdiService } from "../../services/bdi-service";
+import { checklistService } from "../../services/checklist-service";
 import { storageService } from '../../services/storage-service';
-import { mockUser, mockOrder } from '../mocks/data';
+import { mockOrder, mockUser } from '../mocks/data';
 
 // Mock dependencies
+jest.mock("../../services/bdi-service");
+jest.mock("../../services/checklist-service");
 jest.mock('../../services/storage-service');
 
+const mockBdiService = bdiService as jest.Mocked<typeof bdiService>;
+const mockChecklistService = checklistService as jest.Mocked<typeof checklistService>;
 const mockStorageService = storageService as jest.Mocked<typeof storageService>;
 
 // Mock router
@@ -31,7 +36,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 // Mock functions defined at module level for hoisting
-const mockLoadServiceBasketToday = jest.fn();
 const mockSignIn = jest.fn();
 const mockSignOut = jest.fn();
 const mockClearAllData = jest.fn();
@@ -63,7 +67,6 @@ jest.mock('../../contexts/BdiContext', () => ({
     isLoading: false,
     error: null,
     loadBdiOrders: mockLoadBdiOrders,
-    loadServiceBasketToday: mockLoadServiceBasketToday,
     refreshBdiOrders: mockRefreshBdiOrders,
     updateOrder: mockUpdateOrder,
     clearError: mockClearError,
@@ -76,6 +79,7 @@ describe('ShiftStartScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
+    mockChecklistService.listTemplates?.mockResolvedValue?.([]);
   });
 
   const renderShiftStartScreen = () => {
@@ -101,7 +105,11 @@ describe('ShiftStartScreen', () => {
       const { getByText } = renderShiftStartScreen();
 
       expect(getByText('Importante')).toBeTruthy();
-      expect(getByText('O turno só será iniciado após o carregamento da cesta de serviços do dia.')).toBeTruthy();
+      expect(
+        getByText(
+          'O turno só será iniciado após o carregamento da cesta de serviços do dia e preenchimento dos checklists obrigatórios.'
+        )
+      ).toBeTruthy();
     });
   });
 
@@ -109,7 +117,7 @@ describe('ShiftStartScreen', () => {
     it('should format old plate format correctly', () => {
       const { getByPlaceholderText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'ABC1234' } });
 
       expect(plateInput.value).toBe('ABC-1234');
@@ -118,7 +126,7 @@ describe('ShiftStartScreen', () => {
     it('should format new Mercosul plate format correctly', () => {
       const { getByPlaceholderText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'ABC1D23' } });
 
       expect(plateInput.value).toBe('ABC-1D23');
@@ -127,7 +135,7 @@ describe('ShiftStartScreen', () => {
     it('should handle partial input correctly', () => {
       const { getByPlaceholderText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'ABC' } });
 
       expect(plateInput.value).toBe('ABC');
@@ -136,7 +144,7 @@ describe('ShiftStartScreen', () => {
     it('should convert to uppercase', () => {
       const { getByPlaceholderText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'abc1234' } });
 
       expect(plateInput.value).toBe('ABC-1234');
@@ -201,14 +209,10 @@ describe('ShiftStartScreen', () => {
 
   describe('Shift Start Process', () => {
     it('should start shift successfully with valid plate', async () => {
-      // Use the correct format for cached data
-      const today = new Date();
-      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      
-      mockLoadServiceBasketToday.mockResolvedValue();
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
-        JSON.stringify({ orders: [mockOrder], plannedDate })
-      );
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: "basket-1",
+      } as any);
       mockStorageService.saveShiftData.mockResolvedValue();
 
       const { getByPlaceholderText, getByText } = renderShiftStartScreen();
@@ -223,19 +227,25 @@ describe('ShiftStartScreen', () => {
       // Click button
       fireEvent.click(getByText('Iniciar Turno'));
 
-      // Verify loadServiceBasketToday was called with the plate
+      // Verify service basket API was called with the plate
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalled();
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
+          mockUser.accessToken,
+          mockUser.id,
+          "ABC-1234"
+        );
       });
     });
 
     it('should show error when no service basket found', async () => {
-      mockLoadServiceBasketToday.mockResolvedValue();
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null); // No orders
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [],
+        serviceBasketId: "basket-empty",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'ABC-1234' } });
       fireEvent.click(getByText('Iniciar Turno'));
 
@@ -246,12 +256,14 @@ describe('ShiftStartScreen', () => {
     });
 
     it('should show error when service basket is empty', async () => {
-      mockLoadServiceBasketToday.mockResolvedValue();
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify([])); // Empty orders
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [],
+        serviceBasketId: "basket-empty",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'ABC-1234' } });
       fireEvent.click(getByText('Iniciar Turno'));
 
@@ -262,11 +274,11 @@ describe('ShiftStartScreen', () => {
     });
 
     it('should show error when loadServiceBasketToday fails', async () => {
-      mockLoadServiceBasketToday.mockRejectedValue(new Error('Service basket error'));
+      mockBdiService.loadServiceBasketWithId.mockRejectedValue(new Error('Service basket error'));
 
       const { getByPlaceholderText, getByText } = renderShiftStartScreen();
 
-      const plateInput = getByPlaceholderText('ABC-1234');
+      const plateInput = getByPlaceholderText('ABC-1234') as HTMLInputElement;
       fireEvent.change(plateInput, { target: { value: 'ABC-1234' } });
       fireEvent.click(getByText('Iniciar Turno'));
 
@@ -277,7 +289,9 @@ describe('ShiftStartScreen', () => {
     });
 
     it('should show loading state during shift start', async () => {
-      mockLoadServiceBasketToday.mockImplementation(() => new Promise(resolve => setTimeout(resolve, 100)));
+      mockBdiService.loadServiceBasketWithId.mockImplementation(
+        () => new Promise(() => {})
+      );
 
       const { getByPlaceholderText, getByText } = renderShiftStartScreen();
 
@@ -286,11 +300,13 @@ describe('ShiftStartScreen', () => {
       fireEvent.click(getByText('Iniciar Turno'));
 
       // Check if loading state is shown
-      expect(getByText('Iniciando...')).toBeTruthy();
+      expect(getByText('Carregando...')).toBeTruthy();
     });
 
     it('should disable input during loading', async () => {
-      mockLoadServiceBasketToday.mockImplementation(() => new Promise(resolve => setTimeout(resolve, 100)));
+      mockBdiService.loadServiceBasketWithId.mockImplementation(
+        () => new Promise(() => {})
+      );
 
       const { getByPlaceholderText, getByText } = renderShiftStartScreen();
 
@@ -302,7 +318,7 @@ describe('ShiftStartScreen', () => {
       await waitFor(() => {
         // In web environment with react-native-web, editable=false translates to readOnly or disabled
         // Just verify the loading indicator is shown (button text changes)
-        expect(mockLoadServiceBasketToday).toHaveBeenCalled();
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalled();
       });
     });
   });

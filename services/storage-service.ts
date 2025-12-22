@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { MaterialModel, WarehouseModel } from "./bdi-service";
+
 // Chaves de armazenamento
 const STORAGE_KEYS = {
   USER: "@aria:user",
@@ -13,6 +15,9 @@ const STORAGE_KEYS = {
   PENDING_SYNC_QUEUE: "@aria:pending_sync_queue",
   SYNCED_IDS: "@aria:synced_ids",
   PENDING_LOCATIONS: "@aria:pending_locations",
+  // Chaves para cache de materiais e almoxarifados
+  MATERIALS_CACHE: "@aria:materials_cache",
+  WAREHOUSES_CACHE: "@aria:warehouses_cache",
 };
 
 export const storageService = {
@@ -54,6 +59,8 @@ export const storageService = {
         STORAGE_KEYS.PENDING_SYNC_QUEUE,
         STORAGE_KEYS.SYNCED_IDS,
         STORAGE_KEYS.PENDING_LOCATIONS,
+        STORAGE_KEYS.MATERIALS_CACHE,
+        STORAGE_KEYS.WAREHOUSES_CACHE,
       ];
 
       await AsyncStorage.multiRemove(knownKeys);
@@ -187,6 +194,76 @@ export const storageService = {
       return shiftData.date === today;
     } catch (error) {
       return false;
+    }
+  },
+
+  /**
+   * Salva cache de materiais para uso offline
+   */
+  async saveMaterialsCache(materials: MaterialModel[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.MATERIALS_CACHE,
+        JSON.stringify(materials)
+      );
+    } catch (error) {
+      // Erro silencioso ao salvar cache de materiais
+      console.warn("Erro ao salvar cache de materiais:", error);
+    }
+  },
+
+  /**
+   * Recupera cache de materiais
+   */
+  async getMaterialsCache(): Promise<MaterialModel[]> {
+    try {
+      const data = await AsyncStorage.getItem(STORAGE_KEYS.MATERIALS_CACHE);
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.warn("Erro ao recuperar cache de materiais:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Salva cache de almoxarifados para uso offline
+   */
+  async saveWarehousesCache(warehouses: WarehouseModel[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(
+        STORAGE_KEYS.WAREHOUSES_CACHE,
+        JSON.stringify(warehouses)
+      );
+    } catch (error) {
+      // Erro silencioso ao salvar cache de almoxarifados
+      console.warn("Erro ao salvar cache de almoxarifados:", error);
+    }
+  },
+
+  /**
+   * Recupera cache de almoxarifados
+   */
+  async getWarehousesCache(): Promise<WarehouseModel[]> {
+    try {
+      const data = await AsyncStorage.getItem(STORAGE_KEYS.WAREHOUSES_CACHE);
+      return data ? JSON.parse(data) : [];
+    } catch (error) {
+      console.warn("Erro ao recuperar cache de almoxarifados:", error);
+      return [];
+    }
+  },
+
+  /**
+   * Limpa cache de materiais e almoxarifados
+   */
+  async clearMaterialsAndWarehousesCache(): Promise<void> {
+    try {
+      await AsyncStorage.multiRemove([
+        STORAGE_KEYS.MATERIALS_CACHE,
+        STORAGE_KEYS.WAREHOUSES_CACHE,
+      ]);
+    } catch (error) {
+      console.warn("Erro ao limpar cache de materiais e almoxarifados:", error);
     }
   },
 };

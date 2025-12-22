@@ -18,6 +18,7 @@ import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { bdiService } from "@/services/bdi-service";
 import { storageService } from "@/services/storage-service";
+import { AutoSyncRunner } from "@/components/auto-sync-runner";
 // Importar a task de localização para registrá-la antes do app iniciar
 import "@/tasks/location-task";
 
@@ -136,6 +137,7 @@ function RootLayoutNav() {
     <>
       <StatusBar translucent backgroundColor="transparent" style="light" />
       <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+        <AutoSyncRunner />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen
             name="login"

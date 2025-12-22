@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useAuth } from "../../contexts/AuthContext"
 import { useBdi } from "../../contexts/BdiContext"
+import { canAccessNextByPreviousStatus, isOrderFinalizedStatus } from "../../utils/order-status"
 
 // Interface para mapear dados da API para o formato da UI
 interface ServiceNote {
@@ -131,9 +132,7 @@ export default function HomeScreen() {
   const pendingTasks = serviceNotes.filter((task) => task.status === "Aberto");
   const completedTasks = serviceNotes.filter(
     (task) =>
-      task.status === "Concluído" ||
-      task.status === "Finalizado" ||
-      task.status === "Não Inspecionado"
+      isOrderFinalizedStatus(task.status)
   );
   const progressPercentage =
     serviceNotes.length > 0
@@ -161,20 +160,14 @@ export default function HomeScreen() {
 
     // Verifica se a nota anterior foi concluída ou não inspecionada
     const previousNote = serviceNotes[noteIndex - 1];
-    return (
-      previousNote.status === "Concluído" ||
-      previousNote.status === "Finalizado" ||
-      previousNote.status === "Não Inspecionado"
-    );
+    const allowed = canAccessNextByPreviousStatus(previousNote.status);
+
+    return allowed;
   };
 
   const isNoteFinalized = (noteId: string) => {
     const note = serviceNotes.find((note) => note.id === noteId);
-    return (
-      note?.status === "Concluído" ||
-      note?.status === "Finalizado" ||
-      note?.status === "Não Inspecionado"
-    );
+    return isOrderFinalizedStatus(note?.status);
   };
 
   const handleNotePress = (noteId: string) => {
@@ -345,9 +338,10 @@ export default function HomeScreen() {
               <TouchableOpacity
                 key={task.id}
                 className={`rounded-2xl p-5 shadow-sm mb-4 ${
-                  task.status === "Concluído" || task.status === "Finalizado"
+                  isOrderFinalizedStatus(task.status) && task.status !== "Não Inspecionado (Pendente Sync)" && task.status !== "Não Inspecionado"
                     ? "bg-green-50 border border-green-200"
-                    : task.status === "Não Inspecionado"
+                    : task.status === "Não Inspecionado" ||
+                      task.status === "Não Inspecionado (Pendente Sync)"
                     ? "bg-orange-50 border border-orange-200"
                     : !canAccessNote(task.id)
                     ? "bg-gray-100 border border-gray-300 opacity-60"
@@ -359,9 +353,11 @@ export default function HomeScreen() {
                   <View
                     className={`w-6 h-6 rounded-full border-2 mr-4 mt-1 items-center justify-center ${
                       task.status === "Concluído" ||
-                      task.status === "Finalizado"
+                      task.status === "Finalizado" ||
+                      task.status === "Finalizado (Pendente Sync)"
                         ? "bg-green-500 border-green-500"
-                        : task.status === "Não Inspecionado"
+                        : task.status === "Não Inspecionado" ||
+                          task.status === "Não Inspecionado (Pendente Sync)"
                         ? "bg-orange-500 border-orange-500"
                         : task.status === "Em Andamento"
                         ? "bg-blue-500 border-blue-500"
@@ -369,10 +365,12 @@ export default function HomeScreen() {
                     }`}
                   >
                     {(task.status === "Concluído" ||
-                      task.status === "Finalizado") && (
+                      task.status === "Finalizado" ||
+                      task.status === "Finalizado (Pendente Sync)") && (
                       <Ionicons name="checkmark" size={14} color="white" />
                     )}
-                    {task.status === "Não Inspecionado" && (
+                    {(task.status === "Não Inspecionado" ||
+                      task.status === "Não Inspecionado (Pendente Sync)") && (
                       <Ionicons name="close" size={14} color="white" />
                     )}
                     {task.status === "Em Andamento" && (
@@ -390,9 +388,11 @@ export default function HomeScreen() {
                       <Text
                         className={`text-base font-semibold flex-1 ${
                           task.status === "Concluído" ||
-                          task.status === "Finalizado"
+                          task.status === "Finalizado" ||
+                          task.status === "Finalizado (Pendente Sync)"
                             ? "text-green-800"
-                            : task.status === "Não Inspecionado"
+                            : task.status === "Não Inspecionado" ||
+                              task.status === "Não Inspecionado (Pendente Sync)"
                             ? "text-orange-800"
                             : "text-gray-900"
                         }`}
@@ -402,9 +402,11 @@ export default function HomeScreen() {
                       <Text
                         className={`text-xs ml-2 ${
                           task.status === "Concluído" ||
-                          task.status === "Finalizado"
+                          task.status === "Finalizado" ||
+                          task.status === "Finalizado (Pendente Sync)"
                             ? "text-green-600"
-                            : task.status === "Não Inspecionado"
+                            : task.status === "Não Inspecionado" ||
+                              task.status === "Não Inspecionado (Pendente Sync)"
                             ? "text-orange-600"
                             : "text-gray-500"
                         }`}
@@ -415,9 +417,11 @@ export default function HomeScreen() {
                     <Text
                       className={`text-sm mb-2 leading-5 ${
                         task.status === "Concluído" ||
-                        task.status === "Finalizado"
+                        task.status === "Finalizado" ||
+                        task.status === "Finalizado (Pendente Sync)"
                           ? "text-green-700"
-                          : task.status === "Não Inspecionado"
+                          : task.status === "Não Inspecionado" ||
+                            task.status === "Não Inspecionado (Pendente Sync)"
                           ? "text-orange-700"
                           : "text-gray-600"
                       }`}
@@ -427,9 +431,11 @@ export default function HomeScreen() {
                     <Text
                       className={`text-xs mb-3 ${
                         task.status === "Concluído" ||
-                        task.status === "Finalizado"
+                        task.status === "Finalizado" ||
+                        task.status === "Finalizado (Pendente Sync)"
                           ? "text-green-600"
-                          : task.status === "Não Inspecionado"
+                          : task.status === "Não Inspecionado" ||
+                            task.status === "Não Inspecionado (Pendente Sync)"
                           ? "text-orange-600"
                           : "text-gray-500"
                       }`}
@@ -442,9 +448,11 @@ export default function HomeScreen() {
                         size={14}
                         color={
                           task.status === "Concluído" ||
-                          task.status === "Finalizado"
+                          task.status === "Finalizado" ||
+                          task.status === "Finalizado (Pendente Sync)"
                             ? "#059669"
-                            : task.status === "Não Inspecionado"
+                            : task.status === "Não Inspecionado" ||
+                              task.status === "Não Inspecionado (Pendente Sync)"
                             ? "#EA580C"
                             : "#6B7280"
                         }
@@ -452,9 +460,11 @@ export default function HomeScreen() {
                       <Text
                         className={`text-xs ml-2 flex-1 ${
                           task.status === "Concluído" ||
-                          task.status === "Finalizado"
+                          task.status === "Finalizado" ||
+                          task.status === "Finalizado (Pendente Sync)"
                             ? "text-green-600"
-                            : task.status === "Não Inspecionado"
+                            : task.status === "Não Inspecionado" ||
+                              task.status === "Não Inspecionado (Pendente Sync)"
                             ? "text-orange-600"
                             : "text-gray-500"
                         }`}

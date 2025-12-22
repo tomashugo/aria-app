@@ -17,6 +17,10 @@ export interface SyncStatus {
   } | null;
 }
 
+export interface UseSyncManagerOptions {
+  onSyncComplete?: () => void;
+}
+
 export interface UseSyncManagerReturn {
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
@@ -31,8 +35,15 @@ const getRetryDelay = (retryCount: number): number => {
   return Math.min(1000 * Math.pow(2, retryCount), 30000); // Max 30 segundos
 };
 
-export function useSyncManager(): UseSyncManagerReturn {
+export function useSyncManager(options: UseSyncManagerOptions = {}): UseSyncManagerReturn {
+  const { onSyncComplete } = options;
   const { user, isAuthenticated } = useAuth();
+  const onSyncCompleteRef = useRef(onSyncComplete);
+  
+  // Manter referência atualizada do callback
+  useEffect(() => {
+    onSyncCompleteRef.current = onSyncComplete;
+  }, [onSyncComplete]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({
     pendingOrders: 0,
     pendingLocations: 0,
@@ -105,6 +116,13 @@ export function useSyncManager(): UseSyncManagerReturn {
         },
       });
 
+      // Chamar callback de sync completed se houver itens sincronizados
+      if (ordersResult.success > 0 || locationsResult.success > 0) {
+        if (onSyncCompleteRef.current) {
+          onSyncCompleteRef.current();
+        }
+      }
+
       // Retornar se houve falhas para decidir retry
       return ordersResult.failed === 0 && locationsResult.failed === 0;
     } catch (error) {
@@ -159,6 +177,9 @@ export function useSyncManager(): UseSyncManagerReturn {
   const { isOnline } = useNetworkStatus({
     onReconnect: handleReconnect,
   });
+  
+  // Ref para rastrear o estado online anterior
+  const prevIsOnlineRef = useRef(isOnline);
 
   // Atualizar contagem ao montar e quando autenticação muda
   useEffect(() => {
@@ -175,6 +196,49 @@ export function useSyncManager(): UseSyncManagerReturn {
       });
     }
   }, [isAuthenticated, updatePendingCount]);
+
+  // Sincronizar automaticamente quando isOnline muda para true (reconexão)
+  // Isso é mais robusto que o callback onReconnect porque funciona mesmo após hot reload
+  useEffect(() => {
+    const wasOffline = prevIsOnlineRef.current === false;
+    prevIsOnlineRef.current = isOnline;
+    
+    // Se acabou de ficar online (ou se está online ao montar) e está autenticado
+    if (isOnline && isAuthenticated && user?.accessToken) {
+      // Verificar se há itens pendentes e sincronizar
+      syncService.getPendingCount().then((counts) => {
+        if (counts.orders > 0 || counts.locations > 0) {
+          // Usar syncWithRetry para ter backoff em caso de falha
+          syncWithRetry();
+        }
+      });
+    }
+  }, [isOnline, isAuthenticated, user?.accessToken, syncWithRetry]);
+
+  // Verificação periódica mais frequente quando online (a cada 10 segundos)
+  // Isso garante que itens adicionados à fila sejam sincronizados rapidamente
+  useEffect(() => {
+    if (!isOnline || !isAuthenticated || !user?.accessToken) {
+      return;
+    }
+
+    const checkAndSync = async () => {
+      const counts = await syncService.getPendingCount();
+      if ((counts.orders > 0 || counts.locations > 0) && !isSyncingRef.current) {
+        performSync();
+      }
+    };
+
+    // Verificar imediatamente ao montar
+    checkAndSync();
+
+    // Verificar a cada 10 segundos
+    const interval = setInterval(checkAndSync, 10 * 1000);
+
+    return () => {
+      clearInterval(interval);
+    };
+  }, [isOnline, isAuthenticated, user?.accessToken, performSync]);
 
   // Sincronizar quando app volta para foreground
   useEffect(() => {
@@ -229,6 +293,7 @@ export function useSyncManager(): UseSyncManagerReturn {
     isOnline,
   };
 }
+
 
 
 

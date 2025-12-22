@@ -195,7 +195,10 @@ describe('BdiContext', () => {
 
   describe('loadServiceBasketToday', () => {
     it('should load service basket for today successfully', async () => {
-      mockBdiService.loadBdi.mockResolvedValue([mockOrder]);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: 'basket-123',
+      });
       mockStorageService.getShiftData.mockResolvedValue(mockShiftData);
 
       const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -213,17 +216,19 @@ describe('BdiContext', () => {
       expect(result.current.orders).toEqual([mockOrder]);
       expect(result.current.isLoading).toBe(false);
       expect(result.current.error).toBeNull();
-      expect(mockBdiService.loadBdi).toHaveBeenCalledWith(
+      expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
         mockUser.accessToken,
         mockUser.id,
-        undefined,
         mockShiftData.plate
       );
     });
 
     it('should load service basket with provided car plate', async () => {
       const carPlate = 'XYZ-9876';
-      mockBdiService.loadBdi.mockResolvedValue([mockOrder]);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: 'basket-123',
+      });
 
       const wrapper = ({ children }: { children: React.ReactNode }) => (
         <AuthProvider>
@@ -237,19 +242,24 @@ describe('BdiContext', () => {
         await result.current.loadServiceBasketToday(carPlate);
       });
 
-      expect(mockBdiService.loadBdi).toHaveBeenCalledWith(
+      expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
         mockUser.accessToken,
         mockUser.id,
-        undefined,
         carPlate
       );
     });
 
-    it('should clear cache before loading fresh data', async () => {
+    it('should replace cache with fresh data from API', async () => {
       // Set up cached data in new format
-      await AsyncStorage.setItem('@aria:bdi_orders', JSON.stringify({ orders: [mockOrder], plannedDate: '2024-01-01' }));
+      const today = new Date();
+      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      await AsyncStorage.setItem('@aria:bdi_orders', JSON.stringify({ orders: [mockOrder], plannedDate }));
       
-      mockBdiService.loadBdi.mockResolvedValue([]);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [],
+        serviceBasketId: 'basket-empty',
+      });
+      mockStorageService.getShiftData.mockResolvedValue(mockShiftData);
 
       const wrapper = ({ children }: { children: React.ReactNode }) => (
         <AuthProvider>
@@ -263,7 +273,7 @@ describe('BdiContext', () => {
         await result.current.loadServiceBasketToday();
       });
 
-      // Check that cache was updated with new data (empty array)
+      // Check that cache was updated with new data (empty array from API)
       const cachedData = await AsyncStorage.getItem('@aria:bdi_orders');
       expect(cachedData).toBeTruthy();
       const parsedData = JSON.parse(cachedData!);
@@ -328,6 +338,44 @@ describe('BdiContext', () => {
       expect(savedOrders).toBeTruthy();
       const parsedData = JSON.parse(savedOrders!);
       expect(parsedData.orders).toEqual([updatedOrder]);
+    });
+
+    it("should update based on cached orders even if in-memory orders are empty (offline-safe)", async () => {
+      const cachedOrder = { ...mockOrder, note: "Cached" };
+      await AsyncStorage.setItem(
+        "@aria:bdi_orders",
+        JSON.stringify({ orders: [cachedOrder], plannedDate: "2024-01-01" })
+      );
+
+      const updatedOrder = {
+        ...cachedOrder,
+        status: { ...cachedOrder.status, name: "Finalizado (Pendente Sync)" },
+      };
+
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <AuthProvider>
+          <BdiProvider>{children}</BdiProvider>
+        </AuthProvider>
+      );
+
+      const { result } = renderHook(() => useBdi(), { wrapper });
+
+      // Don't call loadBdiOrders; simulate stale/empty in-memory state while cache exists
+      expect(result.current.orders).toEqual([]);
+
+      await act(async () => {
+        await result.current.updateOrder(mockOrder.id, updatedOrder as any);
+      });
+
+      // State should now reflect the cached order updated
+      expect(result.current.orders).toHaveLength(1);
+      expect(result.current.orders[0].status.name).toBe("Finalizado (Pendente Sync)");
+
+      // Storage should be updated too
+      const storedData = await AsyncStorage.getItem("@aria:bdi_orders");
+      const parsed = JSON.parse(storedData!);
+      expect(parsed.orders).toHaveLength(1);
+      expect(parsed.orders[0].status.name).toBe("Finalizado (Pendente Sync)");
     });
 
     it('should throw error when update fails', async () => {

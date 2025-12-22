@@ -1,7 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system/legacy";
-import { bdiService, Attachment, FinalizeOrderPayload, NotInspectedOrderPayload, CreateMaterialOrderPayload } from "./bdi-service";
+import { bdiService, Attachment, FinalizeOrderPayload, NotInspectedOrderPayload, CreateMaterialOrderPayload, Order } from "./bdi-service";
 import { locationService, LocationPayload } from "./location-service";
+
+// Chave do storage de ordens do BDI
+const BDI_STORAGE_KEY = "@aria:bdi_orders";
 
 // Chaves de armazenamento para sincronização
 export const SYNC_STORAGE_KEYS = {
@@ -45,6 +48,41 @@ const generateUniqueId = (): string => {
 };
 
 export const syncService = {
+  /**
+   * Atualiza o status de uma ordem no cache local após sincronização
+   */
+  async updateLocalOrderStatus(orderId: string, newStatus: string): Promise<void> {
+    try {
+      const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+      if (!storedData) return;
+
+      const parsedData = JSON.parse(storedData);
+      const orders: Order[] = parsedData.orders || [];
+      
+      const updatedOrders = orders.map((order: Order) => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            status: {
+              ...order.status,
+              name: newStatus,
+            },
+          };
+        }
+        return order;
+      });
+
+      await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify({
+        ...parsedData,
+        orders: updatedOrders,
+      }));
+      
+      console.log(`[syncService] Status local atualizado: ${orderId} -> ${newStatus}`);
+    } catch (error) {
+      console.warn("Erro ao atualizar status local:", error);
+    }
+  },
+
   /**
    * Inicializa o diretório de attachments offline
    */
@@ -406,11 +444,21 @@ export const syncService = {
               clientSignature: item.clientSignature,
             }
           );
+          
+          // Atualizar status local de "Finalizado (Pendente Sync)" para "Finalizado"
+          if (item.orderId) {
+            await this.updateLocalOrderStatus(item.orderId, "Finalizado");
+          }
           break;
         }
 
         case "not_inspected": {
           await bdiService.notInspectedOrder(item.accessToken, item.payload);
+          
+          // Atualizar status local de "Não Inspecionado (Pendente Sync)" para "Não Inspecionado"
+          if (item.orderId) {
+            await this.updateLocalOrderStatus(item.orderId, "Não Inspecionado");
+          }
           break;
         }
 
@@ -537,6 +585,7 @@ export const syncService = {
     }
   },
 };
+
 
 
 

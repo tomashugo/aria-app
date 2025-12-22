@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -39,6 +39,7 @@ import {
     checklistService,
     ChecklistTemplate,
 } from "../../../services/checklist-service";
+import { storageService } from "../../../services/storage-service";
 import { syncService } from "../../../services/sync-service";
 
 // Interface para mapear dados da API para o formato da UI
@@ -166,6 +167,101 @@ export default function NoteDetailScreen() {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<Date | null>(null);
   const [isMapLoading, setIsMapLoading] = useState(true);
+
+  // Estados para modal "Não Inspecionado" (Alert.prompt é iOS-only)
+  const [notInspectedModalVisible, setNotInspectedModalVisible] =
+    useState(false);
+  const [notInspectedReason, setNotInspectedReason] = useState("");
+  const [notInspectedSubmitting, setNotInspectedSubmitting] = useState(false);
+
+  const submitNotInspected = useCallback(
+    async (rawObservation?: string) => {
+      const observation = (rawObservation || "").trim();
+
+      if (!observation) {
+        Alert.alert("Erro", "É necessário informar o motivo");
+        return;
+      }
+
+      if (!user?.accessToken) {
+        Alert.alert("Erro", "Usuário não autenticado");
+        return;
+      }
+
+      const payload: NotInspectedOrderPayload = {
+        id: orderId as string,
+        note: observation,
+      };
+
+      const updateLocally = async (pendingSync: boolean) => {
+        const currentOrder = orders.find((order) => order.id === orderId);
+        if (currentOrder) {
+          const updatedOrder = {
+            ...currentOrder,
+            status: {
+              ...currentOrder.status,
+              name: pendingSync
+                ? "Não Inspecionado (Pendente Sync)"
+                : "Não Inspecionado",
+            },
+            note: observation,
+          };
+          await updateOrder(orderId as string, updatedOrder);
+        }
+
+        setStatus("not_inspected");
+
+        try {
+          await AsyncStorage.removeItem(`note_${id}_form_data`);
+          await AsyncStorage.removeItem(`timer_${orderId}`);
+        } catch {
+          // silent
+        }
+      };
+
+      setNotInspectedSubmitting(true);
+      try {
+        await bdiService.notInspectedOrder(user.accessToken, payload);
+        await updateLocally(false);
+        Alert.alert("Sucesso", "Nota marcada como não inspecionada!");
+        router.push("/(tabs)");
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : "";
+        const isNetworkError =
+          errorMessage.includes("Network request failed") ||
+          errorMessage.includes("Erro de rede") ||
+          errorMessage.includes("Timeout") ||
+          !isOnline;
+
+        if (isNetworkError) {
+          try {
+            await syncService.addNotInspectedToQueue(user.accessToken, payload);
+            await updateLocally(true);
+            Alert.alert(
+              "Salvo Offline",
+              "A nota foi salva localmente e será sincronizada automaticamente quando a conexão voltar."
+            );
+            router.push("/(tabs)");
+          } catch {
+            Alert.alert(
+              "Erro",
+              "Não foi possível salvar a nota offline. Tente novamente."
+            );
+          }
+        } else {
+          Alert.alert(
+            "Erro",
+            error instanceof Error
+              ? error.message
+              : "Erro ao marcar como não inspecionada"
+          );
+        }
+      } finally {
+        setNotInspectedSubmitting(false);
+      }
+    },
+    [id, isOnline, orderId, orders, router, updateOrder, user?.accessToken]
+  );
 
   // Estados para modal de materiais
   const [showMaterialModal, setShowMaterialModal] = useState(false);
@@ -386,7 +482,7 @@ export default function NoteDetailScreen() {
     await saveToCache(newData);
   };
 
-  // Função para carregar warehouses
+  // Função para carregar warehouses (com fallback para cache offline)
   const loadWarehouses = async () => {
     if (!user?.accessToken) {
       Alert.alert("Erro", "Usuário não autenticado");
@@ -399,20 +495,39 @@ export default function NoteDetailScreen() {
       setIsLoadingWarehouses(true);
       const data = await bdiService.listWarehouses(user.accessToken);
       setWarehouses(data || []);
+      // Atualizar cache para uso offline
+      if (data && data.length > 0) {
+        await storageService.saveWarehousesCache(data);
+      }
     } catch (error) {
-      Alert.alert(
-        "Erro",
-        error instanceof Error
-          ? error.message
-          : "Erro ao carregar almoxarifados"
-      );
-      setWarehouses([]); // Garantir que seja array mesmo em caso de erro
+      // Tentar usar cache offline
+      try {
+        const cachedWarehouses = await storageService.getWarehousesCache();
+        if (cachedWarehouses && cachedWarehouses.length > 0) {
+          setWarehouses(cachedWarehouses);
+          console.log("[loadWarehouses] Usando cache offline:", cachedWarehouses.length, "almoxarifados");
+        } else {
+          Alert.alert(
+            "Erro",
+            "Almoxarifados não disponíveis offline. Conecte-se à internet para carregar."
+          );
+          setWarehouses([]);
+        }
+      } catch (cacheError) {
+        Alert.alert(
+          "Erro",
+          error instanceof Error
+            ? error.message
+            : "Erro ao carregar almoxarifados"
+        );
+        setWarehouses([]);
+      }
     } finally {
       setIsLoadingWarehouses(false);
     }
   };
 
-  // Função para carregar materials
+  // Função para carregar materials (com fallback para cache offline)
   const loadMaterials = async () => {
     if (!user?.accessToken) {
       Alert.alert("Erro", "Usuário não autenticado");
@@ -425,12 +540,31 @@ export default function NoteDetailScreen() {
       setIsLoadingMaterials(true);
       const data = await bdiService.listMaterials(user.accessToken);
       setMaterials(data || []);
+      // Atualizar cache para uso offline
+      if (data && data.length > 0) {
+        await storageService.saveMaterialsCache(data);
+      }
     } catch (error) {
-      Alert.alert(
-        "Erro",
-        error instanceof Error ? error.message : "Erro ao carregar materiais"
-      );
-      setMaterials([]); // Garantir que seja array mesmo em caso de erro
+      // Tentar usar cache offline
+      try {
+        const cachedMaterials = await storageService.getMaterialsCache();
+        if (cachedMaterials && cachedMaterials.length > 0) {
+          setMaterials(cachedMaterials);
+          console.log("[loadMaterials] Usando cache offline:", cachedMaterials.length, "materiais");
+        } else {
+          Alert.alert(
+            "Erro",
+            "Materiais não disponíveis offline. Conecte-se à internet para carregar."
+          );
+          setMaterials([]);
+        }
+      } catch (cacheError) {
+        Alert.alert(
+          "Erro",
+          error instanceof Error ? error.message : "Erro ao carregar materiais"
+        );
+        setMaterials([]);
+      }
     } finally {
       setIsLoadingMaterials(false);
     }
@@ -844,8 +978,6 @@ export default function NoteDetailScreen() {
       attachments: [], // Arquivos são enviados via FormData, não como strings
     };
     
-    console.log("[proceedWithFinalize] payload.id:", payload.id);
-    console.log("[proceedWithFinalize] orderId:", orderId);
 
     // Convert formData.attachments to Attachment[] type
     const attachments: Attachment[] = formData.attachments.map((att) => ({
@@ -993,102 +1125,34 @@ export default function NoteDetailScreen() {
   };
 
   const handleNotInspected = () => {
-    Alert.prompt(
-      "Não Inspecionado",
-      "Por favor, informe o motivo pelo qual esta nota não será inspecionada:",
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
-        },
-        {
-          text: "Confirmar",
-          onPress: async (observation?: string) => {
-            if (!observation || !observation.trim()) {
-              Alert.alert("Erro", "É necessário informar o motivo");
-              return;
-            }
+    if (!canMarkAsNotInspected()) {
+      Alert.alert("Erro", "Não é possível marcar como não inspecionada neste status.");
+      return;
+    }
 
-            if (!user?.accessToken) {
-              Alert.alert("Erro", "Usuário não autenticado");
-              return;
-            }
-
-            const payload: NotInspectedOrderPayload = {
-              id: orderId as string,
-              note: observation.trim(),
-            };
-
-            // Função auxiliar para atualizar localmente
-            const updateLocally = async (pendingSync: boolean) => {
-              const currentOrder = orders.find((order) => order.id === orderId);
-              if (currentOrder) {
-                const updatedOrder = {
-                  ...currentOrder,
-                  status: {
-                    ...currentOrder.status,
-                    name: pendingSync ? "Não Inspecionado (Pendente Sync)" : "Não Inspecionado",
-                  },
-                  note: observation.trim(),
-                };
-                await updateOrder(orderId as string, updatedOrder);
-              }
-
-              setStatus("not_inspected");
-
-              try {
-                await AsyncStorage.removeItem(`note_${id}_form_data`);
-                await AsyncStorage.removeItem(`timer_${orderId}`);
-              } catch (error) {
-                // Erro silencioso ao limpar cache
-              }
-            };
-
-            try {
-              await bdiService.notInspectedOrder(user.accessToken, payload);
-              await updateLocally(false);
-              Alert.alert("Sucesso", "Nota marcada como não inspecionada!");
-              router.push("/(tabs)");
-            } catch (error) {
-              // Verificar se é erro de rede
-              const errorMessage = error instanceof Error ? error.message : "";
-              const isNetworkError =
-                errorMessage.includes("Network request failed") ||
-                errorMessage.includes("Erro de rede") ||
-                errorMessage.includes("Timeout") ||
-                !isOnline;
-
-              if (isNetworkError) {
-                try {
-                  await syncService.addNotInspectedToQueue(user.accessToken, payload);
-                  await updateLocally(true);
-                  Alert.alert(
-                    "Salvo Offline",
-                    "A nota foi salva localmente e será sincronizada automaticamente quando a conexão voltar."
-                  );
-                  router.push("/(tabs)");
-                } catch (offlineError) {
-                  Alert.alert(
-                    "Erro",
-                    "Não foi possível salvar a nota offline. Tente novamente."
-                  );
-                }
-              } else {
-                Alert.alert(
-                  "Erro",
-                  error instanceof Error
-                    ? error.message
-                    : "Erro ao marcar como não inspecionada"
-                );
-              }
-            }
+    // Alert.prompt é iOS-only; no Android abrimos um modal com TextInput.
+    if (Platform.OS === "ios") {
+      Alert.prompt(
+        "Não Inspecionado",
+        "Por favor, informe o motivo pelo qual esta nota não será inspecionada:",
+        [
+          { text: "Cancelar", style: "cancel" },
+          {
+            text: "Confirmar",
+            onPress: async (observation?: string) => {
+              await submitNotInspected(observation);
+            },
           },
-        },
-      ],
-      "plain-text",
-      "",
-      "default"
-    );
+        ],
+        "plain-text",
+        "",
+        "default"
+      );
+      return;
+    }
+
+    setNotInspectedReason("");
+    setNotInspectedModalVisible(true);
   };
 
   // Função para solicitar permissões
@@ -1402,11 +1466,13 @@ export default function NoteDetailScreen() {
     );
   }
 
-  // Block finalized notes
+  // Block finalized notes (including pending sync status)
   const isNoteFinalized =
     note.status === "Concluído" ||
     note.status === "Finalizado" ||
-    note.status === "Não Inspecionado";
+    note.status === "Finalizado (Pendente Sync)" ||
+    note.status === "Não Inspecionado" ||
+    note.status === "Não Inspecionado (Pendente Sync)";
 
   if (isNoteFinalized) {
     return (
@@ -1680,7 +1746,6 @@ export default function NoteDetailScreen() {
               {/* Second row: Não Inspecionado */}
               <TouchableOpacity
                 onPress={handleNotInspected}
-                disabled={!canMarkAsNotInspected()}
                 className={`py-4 px-6 rounded-xl ${
                   canMarkAsNotInspected() ? "bg-orange-500" : "bg-gray-300"
                 }`}
@@ -1937,6 +2002,102 @@ export default function NoteDetailScreen() {
       </ScrollView>
 
       {/* Bottom spacing - removed to use full screen */}
+
+      {/* Not Inspected Modal (Android / cross-platform fallback) */}
+      <Modal
+        visible={notInspectedModalVisible}
+        transparent={true}
+        statusBarTranslucent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!notInspectedSubmitting) setNotInspectedModalVisible(false);
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            paddingHorizontal: 24,
+            backgroundColor: "rgba(0,0,0,0.5)",
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: "white",
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            <Text style={{ fontSize: 18, fontWeight: "600", marginBottom: 8, color: "#111827" }}>
+              Não Inspecionado
+            </Text>
+            <Text style={{ fontSize: 14, color: "#4B5563", marginBottom: 12 }}>
+              Informe o motivo pelo qual esta nota não será inspecionada:
+            </Text>
+
+            <TextInput
+              value={notInspectedReason}
+              onChangeText={setNotInspectedReason}
+              placeholder="Digite o motivo..."
+              multiline
+              numberOfLines={4}
+              editable={!notInspectedSubmitting}
+              textAlignVertical="top"
+              style={{
+                backgroundColor: "#F9FAFB",
+                borderRadius: 12,
+                padding: 12,
+                color: "#111827",
+                minHeight: 100,
+              }}
+            />
+
+            <View style={{ flexDirection: "row", marginTop: 16 }}>
+              <TouchableOpacity
+                onPress={() => setNotInspectedModalVisible(false)}
+                disabled={notInspectedSubmitting}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  marginRight: 8,
+                  backgroundColor: "#E5E7EB",
+                  opacity: notInspectedSubmitting ? 0.7 : 1,
+                }}
+              >
+                <Text style={{ textAlign: "center", fontWeight: "500", color: "#374151" }}>
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  if (!notInspectedReason.trim()) {
+                    Alert.alert("Erro", "É necessário informar o motivo");
+                    return;
+                  }
+                  await submitNotInspected(notInspectedReason);
+                  // A função navega para /(tabs) em sucesso/offline; aqui só fechamos por segurança
+                  setNotInspectedModalVisible(false);
+                }}
+                disabled={notInspectedSubmitting}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  marginLeft: 8,
+                  backgroundColor: notInspectedSubmitting ? "#FDBA74" : "#F97316",
+                }}
+              >
+                <Text style={{ textAlign: "center", fontWeight: "500", color: "white" }}>
+                  {notInspectedSubmitting ? "Salvando..." : "Confirmar"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Signature Modal */}
       <Modal

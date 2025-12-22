@@ -50,7 +50,9 @@ export function useNetworkStatus(options: UseNetworkStatusOptions = {}): Network
 
   useEffect(() => {
     // Verificar estado inicial
-    NetInfo.fetch().then(handleNetworkChange);
+    NetInfo.fetch().then((state) => {
+      handleNetworkChange(state);
+    });
 
     // Subscrever para mudanças
     const unsubscribe = NetInfo.addEventListener(handleNetworkChange);
@@ -70,6 +72,7 @@ export function useIsOnline(): boolean {
   const { isOnline } = useNetworkStatus();
   return isOnline;
 }
+
 
 
 

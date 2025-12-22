@@ -6,15 +6,18 @@ import ShiftStartScreen from "../../app/shift-start";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { BdiProvider } from "../../contexts/BdiContext";
 import { bdiService } from "../../services/bdi-service";
+import { checklistService } from "../../services/checklist-service";
 import { storageService } from "../../services/storage-service";
 import { mockOrder, mockUser } from "../mocks/data";
 import { mockHandlers, resetMocks } from "../mocks/handlers";
 
 // Mock dependencies
 jest.mock("../../services/bdi-service");
+jest.mock("../../services/checklist-service");
 jest.mock("../../services/storage-service");
 
 const mockBdiService = bdiService as jest.Mocked<typeof bdiService>;
+const mockChecklistService = checklistService as jest.Mocked<typeof checklistService>;
 const mockStorageService = storageService as jest.Mocked<typeof storageService>;
 
 // Mock router
@@ -44,24 +47,15 @@ jest.mock("../../contexts/AuthContext", () => ({
   useAuth: () => mockAuthContext,
 }));
 
-// Mock BdiContext
-const mockLoadServiceBasketToday = jest.fn();
-const mockBdiContext = {
-  orders: [],
-  isLoading: false,
-  error: null,
-  loadBdiOrders: jest.fn(),
-  loadServiceBasketToday: mockLoadServiceBasketToday,
-  clearCache: jest.fn(),
-  updateOrder: jest.fn(),
-  hasServiceBasket: jest.fn(),
-  refreshOrders: jest.fn(),
-  clearError: jest.fn(),
-};
-
+// BdiProvider is still rendered, but ShiftStartScreen does not depend on useBdi anymore.
 jest.mock("../../contexts/BdiContext", () => ({
   BdiProvider: ({ children }: { children: React.ReactNode }) => children,
-  useBdi: () => mockBdiContext,
+  useBdi: () =>
+    ({
+      orders: [],
+      isLoading: false,
+      error: null,
+    } as any),
 }));
 
 // Mock Alert
@@ -74,6 +68,9 @@ describe("Integration: Shift Start Flow", () => {
     resetMocks();
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
     mockAlert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+
+    // Default: no checklists
+    mockChecklistService.listTemplates?.mockResolvedValue?.([]);
   });
 
   afterEach(() => {
@@ -96,13 +93,12 @@ describe("Integration: Shift Start Flow", () => {
       const today = new Date();
       const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       
-      mockLoadServiceBasketToday.mockResolvedValue();
       mockStorageService.saveShiftData.mockResolvedValue();
 
-      // Mock AsyncStorage to return orders in correct format
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
-        JSON.stringify({ orders: [mockOrder], plannedDate })
-      );
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: "basket-1",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -116,7 +112,19 @@ describe("Integration: Shift Start Flow", () => {
 
       // Verify service was called
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalled();
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
+          mockUser.accessToken,
+          mockUser.id,
+          "ABC-1234"
+        );
+      });
+
+      // Should persist service basket in AsyncStorage
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+          "@aria:bdi_orders",
+          expect.stringContaining('"orders"')
+        );
       });
     });
 
@@ -135,8 +143,10 @@ describe("Integration: Shift Start Flow", () => {
 
     it("should handle no service basket found scenario", async () => {
       mockHandlers.loadServiceBasket.empty();
-      mockBdiService.loadBdi.mockResolvedValue([]);
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [],
+        serviceBasketId: "basket-empty",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -163,8 +173,10 @@ describe("Integration: Shift Start Flow", () => {
 
     it("should handle empty service basket scenario", async () => {
       mockHandlers.loadServiceBasket.success();
-      mockBdiService.loadBdi.mockResolvedValue([]);
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify([]));
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [],
+        serviceBasketId: "basket-empty",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -187,7 +199,9 @@ describe("Integration: Shift Start Flow", () => {
 
     it("should handle API error during service basket loading", async () => {
       mockHandlers.loadServiceBasket.networkError();
-      mockBdiService.loadBdi.mockRejectedValue(new Error("Network error"));
+      mockBdiService.loadServiceBasketWithId.mockRejectedValue(
+        new Error("Network error")
+      );
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -225,8 +239,8 @@ describe("Integration: Shift Start Flow", () => {
         ).toBeTruthy();
       });
 
-      // Verify BDI service was not called
-      expect(mockBdiService.loadBdi).not.toHaveBeenCalled();
+      // Verify service basket API was not called
+      expect(mockBdiService.loadServiceBasketWithId).not.toHaveBeenCalled();
     });
 
     it("should validate empty plate before attempting shift start", async () => {
@@ -239,19 +253,16 @@ describe("Integration: Shift Start Flow", () => {
         expect(getByText("Por favor, informe a placa do veículo")).toBeTruthy();
       });
 
-      // Verify BDI service was not called
-      expect(mockBdiService.loadBdi).not.toHaveBeenCalled();
+      // Verify service basket API was not called
+      expect(mockBdiService.loadServiceBasketWithId).not.toHaveBeenCalled();
     });
 
     it("should accept valid old format plate", async () => {
-      const today = new Date();
-      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      
-      mockLoadServiceBasketToday.mockResolvedValue();
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: "basket-1",
+      } as any);
       mockStorageService.saveShiftData.mockResolvedValue();
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
-        JSON.stringify({ orders: [mockOrder], plannedDate })
-      );
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -263,7 +274,11 @@ describe("Integration: Shift Start Flow", () => {
       fireEvent.click(getByText("Iniciar Turno"));
 
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalledWith("ABC-1234");
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
+          mockUser.accessToken,
+          mockUser.id,
+          "ABC-1234"
+        );
       });
     });
 
@@ -283,9 +298,9 @@ describe("Integration: Shift Start Flow", () => {
 
   describe("Loading States Integration", () => {
     it("should show loading state during shift start process", async () => {
-      // Mock delayed response
-      mockLoadServiceBasketToday.mockImplementation(
-        () => new Promise((resolve) => setTimeout(resolve, 100))
+      // Mock never-resolving response to keep loading state visible
+      mockBdiService.loadServiceBasketWithId.mockImplementation(
+        () => new Promise(() => {})
       );
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
@@ -297,17 +312,17 @@ describe("Integration: Shift Start Flow", () => {
       fireEvent.click(getByText("Iniciar Turno"));
 
       // Check loading state
-      expect(getByText("Iniciando...")).toBeTruthy();
+      expect(getByText("Carregando...")).toBeTruthy();
 
       // Wait for completion
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalled();
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalled();
       });
     });
 
     it("should disable input during loading", async () => {
-      mockLoadServiceBasketToday.mockImplementation(
-        () => new Promise((resolve) => setTimeout(resolve, 100))
+      mockBdiService.loadServiceBasketWithId.mockImplementation(
+        () => new Promise(() => {})
       );
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
@@ -320,7 +335,7 @@ describe("Integration: Shift Start Flow", () => {
 
       // Wait for loading state and verify the mock was called
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalled();
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalled();
       });
     });
   });
@@ -347,12 +362,13 @@ describe("Integration: Shift Start Flow", () => {
     });
 
     it("should handle storage error during shift data saving", async () => {
-      mockHandlers.loadServiceBasket.success();
-      mockBdiService.loadBdi.mockResolvedValue([mockOrder]);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: "basket-1",
+      } as any);
       mockStorageService.saveShiftData.mockRejectedValue(
         new Error("Storage error")
       );
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify([mockOrder]));
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -364,10 +380,9 @@ describe("Integration: Shift Start Flow", () => {
       await waitFor(() => {
         expect(
           getByText(
-            "Nenhuma cesta de serviço encontrada para esta placa. Tente outra placa."
+            "Erro ao salvar dados do turno. Tente novamente."
           )
         ).toBeTruthy();
-        expect(plateInput.value).toBe(""); // Plate should be cleared
       });
 
       // Verify no navigation occurred
@@ -380,11 +395,11 @@ describe("Integration: Shift Start Flow", () => {
       const today = new Date();
       const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       
-      mockLoadServiceBasketToday.mockResolvedValue();
       mockStorageService.saveShiftData.mockResolvedValue();
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
-        JSON.stringify({ orders: [mockOrder], plannedDate })
-      );
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: "basket-1",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -394,21 +409,32 @@ describe("Integration: Shift Start Flow", () => {
       fireEvent.input(plateInput, { target: { value: "ABC-1234" } });
       fireEvent.click(getByText("Iniciar Turno"));
 
-      // Verify the flow starts (loadServiceBasketToday is called)
+      // Verify the flow starts (service basket is loaded)
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalledWith("ABC-1234");
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
+          mockUser.accessToken,
+          mockUser.id,
+          "ABC-1234"
+        );
       });
+
+      // Verify basket saved in correct format
+      const setItemCalls = (AsyncStorage.setItem as jest.Mock).mock.calls;
+      const bdiCall = setItemCalls.find((c) => c[0] === "@aria:bdi_orders");
+      expect(bdiCall).toBeTruthy();
+      const payload = JSON.parse(bdiCall![1]);
+      expect(payload.orders).toHaveLength(1);
+      expect(payload.plannedDate).toBe(plannedDate);
+      expect(payload.serviceBasketId).toBe("basket-1");
     });
 
     it("should clear cache before loading fresh service basket", async () => {
-      const today = new Date();
-      const plannedDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      
-      mockLoadServiceBasketToday.mockResolvedValue();
+      // ShiftStartScreen no longer clears BDI cache; it overwrites it by saving a fresh basket.
       mockStorageService.saveShiftData.mockResolvedValue();
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
-        JSON.stringify({ orders: [mockOrder], plannedDate })
-      );
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: "basket-1",
+      } as any);
 
       const { getByPlaceholderText, getByText } = renderShiftStartFlow();
 
@@ -419,7 +445,7 @@ describe("Integration: Shift Start Flow", () => {
       fireEvent.click(getByText("Iniciar Turno"));
 
       await waitFor(() => {
-        expect(mockLoadServiceBasketToday).toHaveBeenCalled();
+        expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalled();
       });
     });
   });

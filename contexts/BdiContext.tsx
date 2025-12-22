@@ -76,6 +76,32 @@ export function BdiProvider({ children }: BdiProviderProps) {
     }
   }
 
+  /**
+   * Pré-carrega materiais e almoxarifados para uso offline
+   * Esta função roda em background e não bloqueia a operação principal
+   */
+  async function preloadMaterialsAndWarehouses(accessToken: string) {
+    try {
+      const [materials, warehouses] = await Promise.all([
+        bdiService.listMaterials(accessToken),
+        bdiService.listWarehouses(accessToken),
+      ]);
+
+      // Salvar no cache para uso offline
+      await Promise.all([
+        storageService.saveMaterialsCache(materials),
+        storageService.saveWarehousesCache(warehouses),
+      ]);
+
+      console.log(
+        `[BdiContext] Pré-carregamento concluído: ${materials.length} materiais, ${warehouses.length} almoxarifados`
+      );
+    } catch (error) {
+      // Erro silencioso - não bloqueia a operação principal
+      console.warn("[BdiContext] Erro ao pré-carregar materiais/almoxarifados:", error);
+    }
+  }
+
   async function loadBdiOrders(date?: Date, carPlate?: string) {
     if (!user?.accessToken) {
       setError("Usuário não autenticado");
@@ -186,6 +212,19 @@ export function BdiProvider({ children }: BdiProviderProps) {
         plateToUse = shiftData.plate || undefined;
       }
 
+      // Obter dados do cache antes de buscar da API
+      // para preservar status que foram atualizados localmente após sincronização
+      let cachedOrders: Order[] = [];
+      try {
+        const cachedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+        if (cachedData) {
+          const parsed = JSON.parse(cachedData);
+          cachedOrders = parsed.orders || [];
+        }
+      } catch (e) {
+        // Ignore cache errors
+      }
+
       // Carregar service basket do dia atual usando o endpoint que retorna o ID
       const result = await bdiService.loadServiceBasketWithId(
         user.accessToken,
@@ -193,7 +232,40 @@ export function BdiProvider({ children }: BdiProviderProps) {
         plateToUse
       );
 
-      setOrders(result.orders);
+      // Mesclar status locais com dados da API
+      // Se uma ordem local tem status "Finalizado" ou "Não Inspecionado" (sem Pendente Sync),
+      // mas a API ainda retorna status anterior, manter o status local
+      const mergedOrders = result.orders.map((apiOrder) => {
+        const cachedOrder = cachedOrders.find((co) => co.id === apiOrder.id);
+        
+        if (cachedOrder) {
+          // Se o cache tem "Finalizado" mas API não, manter o cache
+          // (isso acontece quando a API ainda não refletiu a sincronização)
+          const cachedStatus = cachedOrder.status?.name || "";
+          const apiStatus = apiOrder.status?.name || "";
+          
+          // Status que indicam que a ordem foi finalizada localmente
+          const finalizedStatuses = ["Finalizado", "Não Inspecionado"];
+          
+          // Se o cache tem status finalizado e a API tem status não-finalizado, preservar cache
+          if (
+            finalizedStatuses.includes(cachedStatus) &&
+            !finalizedStatuses.includes(apiStatus) &&
+            apiStatus !== "Finalizado (Pendente Sync)" &&
+            apiStatus !== "Não Inspecionado (Pendente Sync)"
+          ) {
+            console.log(`[BdiContext] Preservando status local: ${apiOrder.id} (${cachedStatus} vs API: ${apiStatus})`);
+            return {
+              ...apiOrder,
+              status: cachedOrder.status,
+            };
+          }
+        }
+        
+        return apiOrder;
+      });
+
+      setOrders(mergedOrders);
       setServiceBasketId(result.serviceBasketId);
 
       // Format today's date for storage (YYYY-MM-DD)
@@ -207,12 +279,17 @@ export function BdiProvider({ children }: BdiProviderProps) {
       const todayDate = formatDate(new Date());
 
       // Salvar no storage com plannedDate e serviceBasketId
+      // Usar mergedOrders para preservar status locais atualizados
       const storageData: StoredBdiData = {
-        orders: result.orders,
+        orders: mergedOrders,
         plannedDate: todayDate,
         serviceBasketId: result.serviceBasketId,
       };
       await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
+
+      // Pré-carregar materiais e almoxarifados em background para uso offline
+      // Não bloqueia a operação principal
+      preloadMaterialsAndWarehouses(user.accessToken);
     } catch (error) {
       const errorMessage =
         error instanceof Error
@@ -269,29 +346,35 @@ export function BdiProvider({ children }: BdiProviderProps) {
 
   async function updateOrder(orderId: string, updatedOrder: Order) {
     try {
-      const updatedOrders = orders.map((order) =>
+      // NOTE: don't rely on the in-memory `orders` array here; it can be stale depending on navigation timing.
+      // Source of truth for offline flows should be the cached `@aria:bdi_orders`.
+      const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
+
+      let baseOrders: Order[] = orders;
+      let plannedDate = new Date().toISOString().split("T")[0];
+      let serviceBasketId: string | null | undefined = undefined;
+
+      if (storedData) {
+        try {
+          const parsedData: StoredBdiData = JSON.parse(storedData);
+          baseOrders = parsedData.orders ?? baseOrders;
+          plannedDate = parsedData.plannedDate ?? plannedDate;
+          serviceBasketId = parsedData.serviceBasketId;
+        } catch {
+          // ignore parse errors; fall back to in-memory
+        }
+      }
+
+      const updatedOrders = baseOrders.map((order) =>
         order.id === orderId ? updatedOrder : order
       );
 
       setOrders(updatedOrders);
 
-      // Get current stored data to preserve plannedDate
-      const storedData = await AsyncStorage.getItem(BDI_STORAGE_KEY);
-      let plannedDate = new Date().toISOString().split("T")[0]; // Default to today
-
-      if (storedData) {
-        try {
-          const parsedData: StoredBdiData = JSON.parse(storedData);
-          plannedDate = parsedData.plannedDate;
-        } catch (error) {
-          // If parsing fails, use today's date
-        }
-      }
-
-      // Update AsyncStorage with preserved plannedDate
       const storageData: StoredBdiData = {
         orders: updatedOrders,
-        plannedDate: plannedDate,
+        plannedDate,
+        serviceBasketId: serviceBasketId ?? null,
       };
       await AsyncStorage.setItem(BDI_STORAGE_KEY, JSON.stringify(storageData));
     } catch (error) {

@@ -361,7 +361,10 @@ describe("Integration: Order Management Flow", () => {
   describe("Service Basket Today Integration", () => {
     it("should load service basket for today with car plate", async () => {
       mockHandlers.loadServiceBasket.success();
-      mockBdiService.loadBdi.mockResolvedValue([mockOrder]);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [mockOrder],
+        serviceBasketId: 'basket-123',
+      });
 
       const { result } = renderOrderManagementFlow();
 
@@ -369,10 +372,9 @@ describe("Integration: Order Management Flow", () => {
         await result.current.loadServiceBasketToday("ABC-1234");
       });
 
-      expect(mockBdiService.loadBdi).toHaveBeenCalledWith(
+      expect(mockBdiService.loadServiceBasketWithId).toHaveBeenCalledWith(
         mockUser.accessToken,
         mockUser.id,
-        undefined, // No date for today
         "ABC-1234"
       );
     });
@@ -387,7 +389,10 @@ describe("Integration: Order Management Flow", () => {
       );
 
       mockHandlers.loadServiceBasket.success();
-      mockBdiService.loadBdi.mockResolvedValue([]);
+      mockBdiService.loadServiceBasketWithId.mockResolvedValue({
+        orders: [],
+        serviceBasketId: 'basket-empty',
+      });
 
       const { result } = renderOrderManagementFlow();
 
@@ -395,7 +400,7 @@ describe("Integration: Order Management Flow", () => {
         await result.current.loadServiceBasketToday();
       });
 
-      // Verify cache was replaced with new data (empty orders)
+      // Verify cache was replaced with new data (empty orders from API)
       const cachedData = await AsyncStorage.getItem("@aria:bdi_orders");
       expect(cachedData).not.toBeNull();
       const parsedData = JSON.parse(cachedData!);
