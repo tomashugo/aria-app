@@ -1,95 +1,63 @@
-# Welcome to your Expo app 👋
+# Aria — Field App (Android)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+> **Aria** is a field-service management and route-optimization tool for utilities. It manages field service notes, matches jobs to field teams by skill, and builds optimized multi-stop routes — reducing kilometres driven, keeping priority services on track, and using field labour more effectively.
 
-## Get started
+This repository is the **field app** used by technicians on Android. Routes and service notes are planned in the [Aria web console](https://github.com/tomashugo/projeto-aguas) and served by the [Aria backend](https://github.com/tomashugo/projeto-aguas-backend).
 
-1. Install dependencies
+## What it does
 
-   ```bash
-   npm install
-   ```
+- **Login and shift start** — sign in, then start a shift (`shift-start`).
+- **My service notes** — see assigned service notes, open a note's detail (`note-detail/[id]`), and track execution.
+- **Checklists** — complete on-site checklists for each service note.
+- **Evidence capture** — take photos (`expo-image-picker`, `expo-media-library`) and capture customer signatures (`react-native-signature-canvas`).
+- **Maps and location** — view jobs on a map (`react-native-maps`) with live location (`expo-location`).
+- **Offline-first sync** — work offline with local storage, then sync automatically when back online (`sync-service`, `auto-sync-runner`, `storage-service`, NetInfo).
+- **Notifications and profile** — in-app notifications and technician profile.
 
-2. Configure environment variables
+## Tech stack
 
-   Create a `.env` file in the root directory based on `.env.example`:
+- **Expo SDK ~54**, **React Native 0.81**, **React 19**, **TypeScript ~5.9**
+- **Navigation** — Expo Router (file-based routing)
+- **Maps & location** — `react-native-maps`, `expo-location`
+- **Styling** — NativeWind / Tailwind CSS
+- **Storage & sync** — `@react-native-async-storage/async-storage`, `expo-file-system`
+- **Tests** — Jest with `@testing-library/react-native` (`npm test`, `npm run test:coverage`)
 
-   ```bash
-   cp .env.example .env
-   ```
+## Getting started
 
-   Then edit `.env` and add your Google Maps API Key:
-
-   ```
-   EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=your_actual_api_key_here
-   ```
-
-   You can obtain a Google Maps API Key at: https://console.cloud.google.com/apis/credentials
-
-   **⚠️ IMPORTANTE - Segurança da API Key:**
-   
-   A API key do Google Maps estará visível no código do cliente (isso é normal para o Maps JavaScript API). Para proteger sua API key de uso não autorizado, você **DEVE** configurar restrições no Google Cloud Console.
-   
-   Consulte o guia completo em: **[docs/GOOGLE_MAPS_SECURITY.md](docs/GOOGLE_MAPS_SECURITY.md)**
-   
-   As principais proteções incluem:
-   - Restrições de aplicativo Android (package name e SHA-1)
-   - Limitação de APIs permitidas
-   - Configuração de quotas e limites
-   - Monitoramento de uso
-
-3. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Prerequisites: Node.js and npm, plus Android Studio / an Android emulator or device (Expo Go for quick preview).
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### Environment variables
 
-## Learn more
+Create a `.env` file from the example:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+cp .env.example .env
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Then add your Google Maps API key:
 
-## Security
+```
+EXPO_PUBLIC_GOOGLE_MAPS_API_KEY=<your-key>
+```
 
-### Google Maps API Key Protection
+Get a key at https://console.cloud.google.com/apis/credentials. See the full security guide in [`docs/GOOGLE_MAPS_SECURITY.md`](docs/GOOGLE_MAPS_SECURITY.md) — restrict the key by Android app (package name + SHA-1), allowed APIs, quotas and monitoring. The key is visible in the client, so these restrictions are required.
 
-A API key do Google Maps está exposta no cliente, o que é necessário para o funcionamento do Maps JavaScript API. Para proteger sua API key de uso não autorizado, configure as restrições adequadas no Google Cloud Console.
+### Run
 
-**📖 Consulte o guia completo:** [docs/GOOGLE_MAPS_SECURITY.md](docs/GOOGLE_MAPS_SECURITY.md)
+```bash
+npx expo start          # then press a for Android, i for iOS, w for web
+npm run android         # expo start --android
+npm run ios             # expo start --ios
+npm test                # Jest tests
+npm run lint            # expo lint
+```
 
-O guia inclui instruções passo-a-passo para:
-- Configurar restrições de aplicativo Android
-- Limitar APIs permitidas
-- Configurar quotas e limites
-- Monitorar uso e detectar abusos
-- Troubleshooting comum
+## Related repositories
 
-**⚠️ Não pule esta etapa!** Sem as restrições adequadas, sua API key pode ser usada por terceiros, gerando custos não autorizados na sua conta Google Cloud.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- Backend (TypeScript, Express, Prisma, routing engine): https://github.com/tomashugo/projeto-aguas-backend
+- Web console (Angular 20, Google Maps): https://github.com/tomashugo/projeto-aguas
